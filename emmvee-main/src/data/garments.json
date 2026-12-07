@@ -1,0 +1,290 @@
+{
+ "box-tee--black": {
+  "src": "/images/fp/garments/box-tee--black.webp",
+  "x": 73.5,
+  "y": 128.0,
+  "w": 250.7,
+  "ar": 1.1734,
+  "hem": 1.1056,
+  "kind": "top"
+ },
+ "box-tee--white": {
+  "src": "/images/fp/garments/box-tee--white.webp",
+  "x": 73.5,
+  "y": 128.0,
+  "w": 250.7,
+  "ar": 1.1734,
+  "hem": 1.1056,
+  "kind": "top"
+ },
+ "box-tee--sky": {
+  "src": "/images/fp/garments/box-tee--sky.webp",
+  "x": 73.5,
+  "y": 128.0,
+  "w": 250.7,
+  "ar": 1.1734,
+  "hem": 1.1056,
+  "kind": "top"
+ },
+ "celebrate-tee--black": {
+  "src": "/images/fp/garments/celebrate-tee--black.webp",
+  "x": 73.5,
+  "y": 128.0,
+  "w": 250.7,
+  "ar": 1.1734,
+  "hem": 1.1056,
+  "kind": "top"
+ },
+ "celebrate-tee--navy": {
+  "src": "/images/fp/garments/celebrate-tee--navy.webp",
+  "x": 73.5,
+  "y": 128.0,
+  "w": 250.7,
+  "ar": 1.1734,
+  "hem": 1.1056,
+  "kind": "top"
+ },
+ "peace-tee--white": {
+  "src": "/images/fp/garments/peace-tee--white.webp",
+  "x": 73.5,
+  "y": 128.0,
+  "w": 250.7,
+  "ar": 1.1734,
+  "hem": 1.1056,
+  "kind": "top"
+ },
+ "peace-tee--black": {
+  "src": "/images/fp/garments/peace-tee--black.webp",
+  "x": 73.5,
+  "y": 128.0,
+  "w": 250.7,
+  "ar": 1.1734,
+  "hem": 1.1056,
+  "kind": "top"
+ },
+ "polo--white": {
+  "src": "/images/fp/garments/polo--white.webp",
+  "x": 72.9,
+  "y": 128.0,
+  "w": 258.2,
+  "ar": 1.1658,
+  "hem": 1.0997,
+  "kind": "top"
+ },
+ "polo--black": {
+  "src": "/images/fp/garments/polo--black.webp",
+  "x": 72.9,
+  "y": 128.0,
+  "w": 258.2,
+  "ar": 1.1658,
+  "hem": 1.0997,
+  "kind": "top"
+ },
+ "celebrate-hoodie--black": {
+  "src": "/images/fp/garments/celebrate-hoodie--black.webp",
+  "x": 44.5,
+  "y": 128.0,
+  "w": 310.6,
+  "ar": 1.1684,
+  "hem": 1.1019,
+  "kind": "top"
+ },
+ "celebrate-hoodie--navy": {
+  "src": "/images/fp/garments/celebrate-hoodie--navy.webp",
+  "x": 44.5,
+  "y": 128.0,
+  "w": 310.6,
+  "ar": 1.1684,
+  "hem": 1.1019,
+  "kind": "top"
+ },
+ "celebrate-hoodie--white": {
+  "src": "/images/fp/garments/celebrate-hoodie--white.webp",
+  "x": 44.5,
+  "y": 128.0,
+  "w": 310.6,
+  "ar": 1.1684,
+  "hem": 1.1019,
+  "kind": "top"
+ },
+ "celebrate-hoodie--cream": {
+  "src": "/images/fp/garments/celebrate-hoodie--cream.webp",
+  "x": 44.5,
+  "y": 128.0,
+  "w": 310.6,
+  "ar": 1.1684,
+  "hem": 1.1019,
+  "kind": "top"
+ },
+ "peace-hoodie--black": {
+  "src": "/images/fp/garments/peace-hoodie--black.webp",
+  "x": 44.5,
+  "y": 128.0,
+  "w": 310.6,
+  "ar": 1.1684,
+  "hem": 1.1019,
+  "kind": "top"
+ },
+ "box-crew--white": {
+  "src": "/images/fp/garments/box-crew--white.webp",
+  "x": 83.8,
+  "y": 128.0,
+  "w": 230.7,
+  "ar": 1.2894,
+  "hem": 1.2421,
+  "kind": "top"
+ },
+ "box-crew--black": {
+  "src": "/images/fp/garments/box-crew--black.webp",
+  "x": 83.8,
+  "y": 128.0,
+  "w": 230.7,
+  "ar": 1.2894,
+  "hem": 1.2421,
+  "kind": "top"
+ },
+ "logo-crew--white": {
+  "src": "/images/fp/garments/logo-crew--white.webp",
+  "x": 83.8,
+  "y": 128.0,
+  "w": 230.7,
+  "ar": 1.2894,
+  "hem": 1.2421,
+  "kind": "top"
+ },
+ "logo-crew--navy": {
+  "src": "/images/fp/garments/logo-crew--navy.webp",
+  "x": 83.8,
+  "y": 128.0,
+  "w": 230.7,
+  "ar": 1.2894,
+  "hem": 1.2421,
+  "kind": "top"
+ },
+ "fleece-shorts--black": {
+  "src": "/images/fp/garments/fleece-shorts--black.webp",
+  "x": 102.0,
+  "y": 420.0,
+  "w": 195.5,
+  "ar": 1.2081,
+  "hem": 1.1396,
+  "kind": "short"
+ },
+ "fleece-shorts--sky": {
+  "src": "/images/fp/garments/fleece-shorts--sky.webp",
+  "x": 102.0,
+  "y": 420.0,
+  "w": 195.5,
+  "ar": 1.2081,
+  "hem": 1.1396,
+  "kind": "short"
+ },
+ "gym-shorts--black": {
+  "src": "/images/fp/garments/gym-shorts--black.webp",
+  "x": 102.0,
+  "y": 420.0,
+  "w": 195.5,
+  "ar": 1.2081,
+  "hem": 1.1396,
+  "kind": "short"
+ },
+ "gym-shorts--navy": {
+  "src": "/images/fp/garments/gym-shorts--navy.webp",
+  "x": 102.0,
+  "y": 420.0,
+  "w": 195.5,
+  "ar": 1.2081,
+  "hem": 1.1396,
+  "kind": "short"
+ },
+ "snapback--black": {
+  "src": "/images/fp/garments/snapback--black.webp",
+  "x": 140.0,
+  "y": 20.6,
+  "w": 120.0,
+  "ar": 0.8442,
+  "hem": 0.7954,
+  "kind": "cap"
+ },
+ "snapback--white": {
+  "src": "/images/fp/garments/snapback--white.webp",
+  "x": 140.0,
+  "y": 20.6,
+  "w": 120.0,
+  "ar": 0.8442,
+  "hem": 0.7954,
+  "kind": "cap"
+ },
+ "peace-cap--black": {
+  "src": "/images/fp/garments/peace-cap--black.webp",
+  "x": 140.0,
+  "y": 20.6,
+  "w": 120.0,
+  "ar": 0.8442,
+  "hem": 0.7954,
+  "kind": "cap"
+ },
+ "bucket--black": {
+  "src": "/images/fp/garments/bucket--black.webp",
+  "x": 140.0,
+  "y": 45.2,
+  "w": 120.0,
+  "ar": 0.5911,
+  "hem": 0.59,
+  "kind": "cap"
+ },
+ "bucket--white": {
+  "src": "/images/fp/garments/bucket--white.webp",
+  "x": 140.0,
+  "y": 45.2,
+  "w": 120.0,
+  "ar": 0.5911,
+  "hem": 0.59,
+  "kind": "cap"
+ },
+ "gym-tank--white": {
+  "src": "/images/fp/garments/gym-tank--white.webp",
+  "x": 79.4,
+  "y": 128.0,
+  "w": 242.5,
+  "ar": 1.6605,
+  "hem": 1.5664,
+  "kind": "top"
+ },
+ "gym-tank--black": {
+  "src": "/images/fp/garments/gym-tank--black.webp",
+  "x": 79.4,
+  "y": 128.0,
+  "w": 242.5,
+  "ar": 1.6605,
+  "hem": 1.5664,
+  "kind": "top"
+ },
+ "fitted-tank--black": {
+  "src": "/images/fp/garments/fitted-tank--black.webp",
+  "x": 67.4,
+  "y": 128.0,
+  "w": 266.5,
+  "ar": 1.4129,
+  "hem": 1.3312,
+  "kind": "top"
+ },
+ "fitted-tank--white": {
+  "src": "/images/fp/garments/fitted-tank--white.webp",
+  "x": 67.4,
+  "y": 128.0,
+  "w": 266.5,
+  "ar": 1.4129,
+  "hem": 1.3312,
+  "kind": "top"
+ },
+ "leggings--black": {
+  "src": "/images/fp/garments/leggings--black.webp",
+  "x": 104.8,
+  "y": 420.0,
+  "w": 192.0,
+  "ar": 2.3438,
+  "hem": 2.2474,
+  "kind": "bottom"
+ }
+}

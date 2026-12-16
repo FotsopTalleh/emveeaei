@@ -1,0 +1,17 @@
+{
+  "name": "emmvee-api",
+  "private": true,
+  "type": "module",
+  "description": "EmmVee deliveries: jobs, customer/rider chat, Fapshi payments, push alerts.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env index.js",
+    "rider": "node --env-file-if-exists=.env rider.js"
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.7",
+    "web-push": "^3.6.7"
+  }
+}

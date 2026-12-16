@@ -1,8 +1,10 @@
 import { Logo } from './Header';
 import { CATEGORIES } from '../data/products';
 import { scroller } from '../scroll';
+import { useInstallPrompt } from '../pwa';
 
 export default function Footer() {
+  const { canInstall, install } = useInstallPrompt();
   const go = href => e => {
     e.preventDefault();
     scroller.to(href);
@@ -27,12 +29,23 @@ export default function Footer() {
           <a href="#fit" onClick={go('#fit')}>
             Fit Room
           </a>
+          <a href="#gallery" onClick={go('#gallery')}>
+            Gallery
+          </a>
           <a href="#brand" onClick={go('#brand')}>
             The Brand
+          </a>
+          <a href="#deliveries" onClick={go('#deliveries')}>
+            Deliveries
           </a>
           <a href="#top" onClick={go('#top')}>
             Back to top
           </a>
+          {canInstall && (
+            <button className="ftr-install" onClick={install}>
+              Install the emmvee app
+            </button>
+          )}
         </nav>
       </div>
       <div className="ftr-word" aria-hidden="true">

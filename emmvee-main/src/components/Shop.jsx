@@ -5,9 +5,12 @@ import { useGSAP } from '@gsap/react';
 import SplitText from './reactbits/SplitText';
 import { Thumb } from './Garment';
 import { BagIcon } from './Header';
-import { CATEGORIES, CAT_BY_ID, COLORS, DETAILS, PRODUCTS, defaultSize, money } from '../data/products';
+import { BY_ID, CATEGORIES, CAT_BY_ID, COLORS, DETAILS, PRODUCTS, defaultSize, defaultTier, money, unitPrice } from '../data/products';
+import { photoAlt, photoSrc, photosFor } from '../data/photos';
 import { useCart } from '../cart';
 import { scroller, prefersReduced } from '../scroll';
+import { openWhatsApp, productEnquiry } from '../whatsapp';
+import { WhatsAppIcon } from './icons';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -16,13 +19,18 @@ const tryOn = (id, c) => {
   scroller.to('#fit');
 };
 
+/** Open a product's view from anywhere on the page (search, gallery "shop the look"). */
+export const openProduct = (id, c) => window.dispatchEvent(new CustomEvent('emmvee:product', { detail: { id, c } }));
+
 function ProductCard({ p, onOpen }) {
   const [c, setC] = useState(p.colors[0]);
+  const worn = photosFor(p.id, c)[0];
   return (
     <article className="pc">
       <div className="pc-tile">
         <button className="pc-open" onClick={() => onOpen(p, c)} aria-label={`View ${p.name}`}>
           <Thumb id={p.id} c={c} />
+          {worn && <img className="pc-photo" src={photoSrc(worn.name)} alt="" loading="lazy" draggable="false" />}
         </button>
         <span className="pc-tag">New</span>
         <button className="pc-try" onClick={() => tryOn(p.id, c)}>
@@ -46,17 +54,22 @@ function ProductCard({ p, onOpen }) {
 
 /** Product view: gallery of colourways, sizes, add to bag. */
 function ProductView({ p, start, onClose }) {
-  const { add, setOpen } = useCart();
+  const { add, setOpen, items } = useCart();
   const cat = CAT_BY_ID[p.cat];
   const info = DETAILS[p.cat];
   const [c, setC] = useState(start);
   const [size, setSize] = useState(defaultSize(p.cat));
-  const [added, setAdded] = useState(false);
+  const [tier, setTier] = useState(defaultTier(p));
+  const [shot, setShot] = useState(null); // null = product mockup, otherwise a worn photo's name
+  const [justAdded, setJustAdded] = useState(false);
+  const photos = photosFor(p.id, c);
+  const current = photos.find(x => x.name === shot);
+  const activePrice = unitPrice(p, tier);
   const panel = useRef(null);
   const veil = useRef(null);
 
   useEffect(() => {
-    scroller.lock(true);
+    scroller.lock(true, 'product');
     const onKey = e => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     if (!prefersReduced()) {
@@ -65,15 +78,22 @@ function ProductView({ p, start, onClose }) {
     }
     panel.current?.focus();
     return () => {
-      scroller.lock(false);
+      scroller.lock(false, 'product');
       window.removeEventListener('keydown', onKey);
     };
   }, [onClose]);
 
+  // Is this exact piece (colour, size, quality) already in the bag? Then the button says so and opens
+  // the bag, instead of flipping back to "Add to bag" and inviting a second, accidental copy.
+  const inBag = items.find(x => x.id === p.id && x.c === c && x.size === size && (x.tier || defaultTier(p)) === tier);
   const addToBag = () => {
-    add(p.id, c, size);
-    setAdded(true);
-    window.setTimeout(() => setAdded(false), 1400);
+    add(p.id, c, size, 1, tier);
+    setJustAdded(true);
+    window.setTimeout(() => setJustAdded(false), 1600);
+  };
+  const viewBag = () => {
+    onClose();
+    setOpen(true);
   };
 
   return (
@@ -89,20 +109,51 @@ function ProductView({ p, start, onClose }) {
         <div className="pv-gallery">
           <div className="pv-thumbs">
             {p.colors.map(k => (
-              <button key={k} className={k === c ? 'on' : ''} onClick={() => setC(k)} aria-label={`${COLORS[k][0]} colourway`} aria-pressed={k === c}>
+              <button
+                key={k}
+                className={k === c && !current ? 'on' : ''}
+                onClick={() => {
+                  setC(k);
+                  setShot(null);
+                }}
+                aria-label={`${COLORS[k][0]} colourway`}
+                aria-pressed={k === c && !current}
+              >
                 <Thumb id={p.id} c={k} />
               </button>
             ))}
+            {photos.length > 0 && <span className="pv-thumbs-rule" aria-hidden="true" />}
+            {photos.map(x => (
+              <button
+                key={x.name}
+                className={`pv-shot${x.name === shot ? ' on' : ''}`}
+                onClick={() => {
+                  setShot(x.name);
+                  if (p.colors.includes(x.c)) setC(x.c);
+                }}
+                aria-label={`Photo: ${photoAlt(x.name)}`}
+                aria-pressed={x.name === shot}
+              >
+                <img src={photoSrc(x.name)} alt="" loading="lazy" draggable="false" />
+              </button>
+            ))}
           </div>
-          <div className="pv-stage">
-            <Thumb key={c} id={p.id} c={c} />
+          <div className={`pv-stage${current ? ' is-photo' : ''}`}>
+            {current ? (
+              <>
+                <img key={current.name} className="pv-photo" src={photoSrc(current.name, 'lg')} alt={photoAlt(current.name)} draggable="false" />
+                <span className="pv-photo-tag">Worn · {COLORS[current.c]?.[0]}</span>
+              </>
+            ) : (
+              <Thumb key={c} id={p.id} c={c} />
+            )}
           </div>
         </div>
 
         <div className="pv-info">
           <span className="pv-tag">New arrival</span>
           <h2>{p.name}</h2>
-          <div className="pv-price">{money(p.price)}</div>
+          <div className="pv-price">{money(activePrice)}</div>
           <p className="pv-desc">{info.desc}</p>
 
           <div className="pv-opt">
@@ -127,11 +178,34 @@ function ProductView({ p, start, onClose }) {
               ))}
             </div>
           </div>
+          {p.qualities && p.qualities.length > 1 && (
+            <div className="pv-opt">
+              <span>
+                Quality / Style: <b>{p.qualities.find(q => q[0] === tier)?.[1]}</b>
+              </span>
+              <div className="pv-sizes">
+                {p.qualities.map(([code, label, price]) => (
+                  <button key={code} className={code === tier ? 'on' : ''} aria-pressed={code === tier} onClick={() => setTier(code)}>
+                    {label} · {money(price)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="pv-act">
-            <button className="pv-add" onClick={addToBag}>
-              <BagIcon /> {added ? 'Added to bag ✓' : 'Add to bag'}
-            </button>
+            {inBag ? (
+              <button className={`pv-add pv-in${justAdded ? ' pop' : ''}`} onClick={viewBag} aria-live="polite">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M3 8.5 6.5 12 13 4.5" />
+                </svg>
+                {justAdded ? 'Added to bag' : 'In your bag'} · View bag
+              </button>
+            ) : (
+              <button className="pv-add" onClick={addToBag}>
+                <BagIcon /> Add to bag
+              </button>
+            )}
             <button
               className="pv-try"
               onClick={() => {
@@ -142,17 +216,15 @@ function ProductView({ p, start, onClose }) {
               Try it on
             </button>
           </div>
-          {added && (
-            <button
-              className="pv-view"
-              onClick={() => {
-                onClose();
-                setOpen(true);
-              }}
-            >
-              View bag →
-            </button>
+          {inBag && (
+            <p className="pv-qty">
+              {inBag.qty} in your bag
+              <button onClick={addToBag}>Add another</button>
+            </p>
           )}
+          <button className="pv-wa" onClick={() => openWhatsApp(productEnquiry(p, { c, size, tier }))}>
+            <WhatsAppIcon /> Ask about this piece on WhatsApp
+          </button>
 
           <div className="pv-details">
             <h3>Details</h3>
@@ -179,6 +251,17 @@ export default function Shop() {
     const on = e => setFilter(e.detail?.cat || 'all');
     window.addEventListener('emmvee:filter', on);
     return () => window.removeEventListener('emmvee:filter', on);
+  }, []);
+
+  // Search results and the gallery open a product view directly.
+  useEffect(() => {
+    const on = e => {
+      const p = BY_ID[e.detail?.id];
+      if (!p) return;
+      setView({ p, c: p.colors.includes(e.detail.c) ? e.detail.c : p.colors[0] });
+    };
+    window.addEventListener('emmvee:product', on);
+    return () => window.removeEventListener('emmvee:product', on);
   }, []);
 
   useGSAP(

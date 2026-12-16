@@ -1,0 +1,16 @@
+# dependencies
+node_modules/
+# secrets and server data: never commit
+.env
+.env.*
+!.env.example
+emmvee-main/server/data/
+emmvee-main/server/backups/
+# large source archive (over GitHub's 100 MB limit)
+imagfs.zip
+# old Firebase copy (the site is deployed to the VPS)
+.firebase/
+.firebaserc
+firebase.json
+# OS
+.DS_Store

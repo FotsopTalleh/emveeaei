@@ -1,0 +1,15 @@
+[
+  { "id": "std-places", "text": "Molyko/Base is 1,000 FCFA. Which exact places count as standard there? Mile 17, Molyko, Biaka, anything else?" },
+  { "id": "checkpoint", "text": "Checkpoint is past the standard stretch. What is the price from Checkpoint, and does the trip from the base to Checkpoint add to it?" },
+  { "id": "stluke-ruff", "text": "St. Luke and Ruff are 1,500 FCFA in our draft. Are there other Molyko roads that are rough or unsafe and should cost more?" },
+  { "id": "bonduma-interior", "text": "Bonduma, BHS and Brigade are 1,500 FCFA. Which interior spots cost 2,000? Draft: behind Nabeck School, Wotolo, interior Sandpit. Correct or add more." },
+  { "id": "razel-standard", "text": "Razel, Clerk's Quarters and Buea Town are 2,000 FCFA. Is Bokwaongo's main road standard at 2,000?" },
+  { "id": "remote", "text": "Which remote spots cost 2,500 FCFA? Draft: beyond the first district towards Moli, and the Bokwaongo road towards Limbe. Anything else?" },
+  { "id": "blue-blind", "text": "Blue Blind links Bokwaongo to Sandpit and My 16. What does a delivery there cost?" },
+  { "id": "two-ends", "text": "When pickup and drop-off are in different zones, do we charge the higher of the two prices (our draft), or add them up?" },
+  { "id": "express", "text": "Express delivery means you drop everything and go now. How many FCFA extra?" },
+  { "id": "fragile", "text": "Fragile items (glass, breakables). How many FCFA extra?" },
+  { "id": "bulky", "text": "Bulky or heavy (a big bale of clothes on the bike). How many FCFA extra, and from what size or weight?" },
+  { "id": "weather", "text": "In the rainy season, when is a weather extra charged, and how much?" },
+  { "id": "anything-else", "text": "Any other cost we should add to the price, or any place we should not deliver to?" }
+]

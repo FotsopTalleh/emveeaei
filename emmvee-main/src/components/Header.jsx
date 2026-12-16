@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useCart } from '../cart';
 import { scroller, prefersReduced } from '../scroll';
+import { HangerIcon, MenuIcon, SearchIcon } from './icons';
 
 export const Logo = () => (
   <span className="logo">
@@ -15,7 +16,9 @@ const LINKS = [
   ['Shop', '#shop'],
   ['Fit Room', '#fit'],
   ['Lookbook', '#look'],
-  ['The Brand', '#brand']
+  ['Gallery', '#gallery'],
+  ['The Brand', '#brand'],
+  ['Deliveries', '#deliveries']
 ];
 
 export const BagIcon = () => (
@@ -26,8 +29,8 @@ export const BagIcon = () => (
 
 /** Top of the page: announcement strip + navbar. Scrolls away with the page (not sticky). */
 export default function Header() {
-  const { count, setOpen } = useCart();
-  const [menu, setMenu] = useState(false);
+  // The menu opens from here on desktop and from the bottom nav on phones, so its state is shared.
+  const { count, setOpen, setSearchOpen, menuOpen: menu, setMenuOpen: setMenu } = useCart();
   const badge = useRef(null);
   const overlay = useRef(null);
   const first = useRef(true);
@@ -41,13 +44,18 @@ export default function Header() {
   }, [count]);
 
   useEffect(() => {
-    scroller.lock(menu);
+    scroller.lock(menu, 'menu');
     if (menu && overlay.current && !prefersReduced()) {
       gsap.fromTo(overlay.current, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.6, ease: 'power3.inOut' });
       gsap.fromTo(overlay.current.querySelectorAll('nav a'), { yPercent: 110 }, { yPercent: 0, duration: 0.7, ease: 'power3.out', stagger: 0.06, delay: 0.25 });
     }
-    return () => scroller.lock(false);
-  }, [menu]);
+    const onKey = e => e.key === 'Escape' && setMenu(false);
+    if (menu) window.addEventListener('keydown', onKey);
+    return () => {
+      scroller.lock(false, 'menu');
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menu, setMenu]);
 
   const go = href => e => {
     e.preventDefault();
@@ -88,18 +96,17 @@ export default function Header() {
 
         <div className="hdr-r">
           <a className="hdr-ico" href="#fit" onClick={go('#fit')} aria-label="Open the Fit Room" title="Fit Room">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 8.500V7.800a2.300 2.300 0 1 0-2.300-2.300M12 8.500l8.500 6.300c.8.600.4 1.900-.6 1.900H4.100c-1 0-1.400-1.300-.6-1.900L12 8.500Z" />
-            </svg>
+            <HangerIcon />
           </a>
+          <button className="hdr-ico hdr-search" onClick={() => setSearchOpen(true)} aria-label="Search the shop" title="Search">
+            <SearchIcon />
+          </button>
           <button className="hdr-ico" onClick={() => setOpen(true)} aria-label={`Open bag, ${count} items`}>
             <BagIcon />
             <b ref={badge}>{count}</b>
           </button>
           <button className="hdr-ico hdr-menu" onClick={() => setMenu(true)} aria-label="Open menu" aria-expanded={menu}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 8.500h16M4 15.500h16" />
-            </svg>
+            <MenuIcon />
           </button>
         </div>
       </header>

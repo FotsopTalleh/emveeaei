@@ -1,0 +1,34 @@
+{
+  "_note": "Falcon Deliveries price list. Amounts in FCFA. price: \"zone\" = the zone's standard price, a number = that place's own price, \"check\" = Falcon confirms the price by hand. Amount null in surcharges = not agreed yet (delivery waits for a price check). Edits apply without a restart.",
+  "currency": "XAF",
+  "zones": [
+    { "id": "molyko", "name": "Molyko / Base", "price": 1000 },
+    { "id": "bonduma", "name": "Bonduma – BHS / Brigade", "price": 1500 },
+    { "id": "razel", "name": "Razel / Clerk's Quarters – Buea Town / Bokwaongo", "price": 2000 }
+  ],
+  "places": [
+    { "name": "Molyko", "zone": "molyko", "match": ["molyko", "mile 17", "mile17", "base"], "price": "zone" },
+    { "name": "Biaka stretch", "zone": "molyko", "match": ["biaka"], "price": "zone", "why": "Standard stretch Mile 17 to Biaka" },
+    { "name": "St. Luke", "zone": "molyko", "match": ["st luke", "st lukes", "saint luke"], "price": 1500, "why": "Rough roads and security" },
+    { "name": "Ruff", "zone": "molyko", "match": ["ruff"], "price": 1500, "why": "Rough roads" },
+    { "name": "Checkpoint", "zone": "molyko", "match": ["checkpoint"], "price": 1000, "why": "Beyond the standard stretch; confirmed by rider TJ" },
+
+    { "name": "Bonduma", "zone": "bonduma", "match": ["bonduma", "bhs", "brigade", "baptiste"], "price": "zone" },
+    { "name": "Nabeck interior", "zone": "bonduma", "match": ["nabeck"], "price": 2000, "why": "Behind Nabeck School" },
+    { "name": "Wotolo", "zone": "bonduma", "match": ["wotolo", "presbyterian church"], "price": 2000, "why": "Interior, around the Presbyterian Church" },
+    { "name": "Sandpit interior", "zone": "bonduma", "match": ["sandpit"], "price": 2000, "why": "Interior sections of Sandpit" },
+
+    { "name": "Razel / Clerk's Quarters", "zone": "razel", "match": ["razel", "clerks quarters", "clerk quarters", "clerk s quarters"], "price": "zone" },
+    { "name": "Buea Town", "zone": "razel", "match": ["buea town"], "price": "zone" },
+    { "name": "Bokwaongo", "zone": "razel", "match": ["bokwaongo"], "price": "check", "why": "Main roads are standard; interior villages are 2,500, to be confirmed" },
+    { "name": "Moli (remote)", "zone": "razel", "match": ["moli"], "price": 2500, "why": "Remote, beyond the first district towards Moli" },
+    { "name": "Bokwaongo road to Limbe", "zone": "razel", "match": ["limbe road", "bokwaongo road"], "price": 2500, "why": "Remote road" },
+    { "name": "Blue Blind", "zone": "razel", "match": ["blue blind"], "price": 2000, "why": "Link from Bokwaongo to Sandpit and My 16; confirmed by rider TJ" }
+  ],
+  "surcharges": {
+    "express": { "label": "Express (rider goes now)", "amount": null },
+    "fragile": { "label": "Fragile item", "amount": null },
+    "bulky": { "label": "Bulky or heavy", "amount": null },
+    "weather": { "label": "Bad weather", "active": false, "amount": null }
+  }
+}

@@ -1,16 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { Thumb } from './Garment';
-import { BY_ID, COLORS, money } from '../data/products';
+import { BY_ID, COLORS, money, tierInfo, unitPrice } from '../data/products';
 import { useCart } from '../cart';
 import { scroller, prefersReduced } from '../scroll';
+import { orderFollowUp, waLink } from '../whatsapp';
+
+/** Orders sent from this device, each with a one-tap WhatsApp follow-up. */
+function RecentOrders({ orders }) {
+  if (!orders.length) return null;
+  return (
+    <details className="bag-orders">
+      <summary>
+        Recent orders <span>{orders.length}</span>
+      </summary>
+      <ul>
+        {orders.map(o => (
+          <li key={o.ref}>
+            <div>
+              <strong>{o.ref}</strong>
+              <span>
+                {new Date(o.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · {o.count} item{o.count === 1 ? '' : 's'} · {money(o.total)}
+                {o.feeKnown === false ? ' + delivery' : ''}
+              </span>
+            </div>
+            <a href={waLink(orderFollowUp(o))} target="_blank" rel="noopener noreferrer">
+              Track on WhatsApp
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 export default function CartDrawer() {
-  const { items, setQty, open, setOpen, count, total } = useCart();
+  const { items, setQty, open, setOpen, setCheckoutOpen, count, total, orders } = useCart();
   const panel = useRef(null);
   const veil = useRef(null);
   const [mounted, setMounted] = useState(false);
-  const [notice, setNotice] = useState(false);
 
   useEffect(() => {
     if (open) setMounted(true);
@@ -20,7 +48,7 @@ export default function CartDrawer() {
     if (!mounted) return undefined;
     const d = prefersReduced() ? 0 : 0.5;
     if (open) {
-      scroller.lock(true);
+      scroller.lock(true, 'bag');
       gsap.fromTo(veil.current, { opacity: 0 }, { opacity: 1, duration: d * 0.8 });
       gsap.fromTo(panel.current, { xPercent: 100 }, { xPercent: 0, duration: d, ease: 'power3.out' });
       panel.current.focus();
@@ -31,8 +59,7 @@ export default function CartDrawer() {
         duration: d * 0.8,
         ease: 'power3.in',
         onComplete: () => {
-          scroller.lock(false);
-          setNotice(false);
+          scroller.lock(false, 'bag');
           setMounted(false);
         }
       });
@@ -47,6 +74,11 @@ export default function CartDrawer() {
   }, [setOpen]);
 
   if (!mounted) return null;
+
+  const proceedToCheckout = () => {
+    setOpen(false);
+    window.setTimeout(() => setCheckoutOpen(true), 120);
+  };
 
   return (
     <div className="bag" data-lenis-prevent>
@@ -75,14 +107,17 @@ export default function CartDrawer() {
             >
               Shop the drop
             </button>
+            <RecentOrders orders={orders} />
           </div>
         ) : (
           <>
             <ul className="bag-list">
               {items.map((x, i) => {
                 const p = BY_ID[x.id];
+                const tier = p.qualities?.length > 1 ? tierInfo(p, x.tier)?.[1] : null;
+                const price = unitPrice(p, x.tier);
                 return (
-                  <li key={`${x.id}${x.c}${x.size}`}>
+                  <li key={`${x.id}-${x.c}-${x.size}-${x.tier || ''}`}>
                     <div className="bag-thumb">
                       <Thumb id={x.id} c={x.c} />
                     </div>
@@ -90,6 +125,7 @@ export default function CartDrawer() {
                       <strong>{p.name}</strong>
                       <span>
                         {COLORS[x.c][0]} · {x.size}
+                        {tier ? ` · ${tier}` : ''}
                       </span>
                       <div className="qty">
                         <button onClick={() => setQty(i, x.qty - 1)} aria-label={`Remove one ${p.name}`}>
@@ -102,7 +138,7 @@ export default function CartDrawer() {
                       </div>
                     </div>
                     <div className="bag-side">
-                      <b>{money(p.price * x.qty)}</b>
+                      <b>{money(price * x.qty)}</b>
                       <button onClick={() => setQty(i, 0)}>Remove</button>
                     </div>
                   </li>
@@ -114,10 +150,10 @@ export default function CartDrawer() {
                 <span>Subtotal</span>
                 <b>{money(total)}</b>
               </div>
-              <button className="bag-cta" onClick={() => setNotice(true)}>
+              <button className="bag-cta" onClick={proceedToCheckout}>
                 Checkout
               </button>
-              {notice && <p className="bag-note">Checkout isn't connected to a payment provider yet. Your bag is saved on this device.</p>}
+              <RecentOrders orders={orders} />
             </div>
           </>
         )}

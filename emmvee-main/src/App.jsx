@@ -13,6 +13,12 @@ import Shop from './components/Shop';
 import Statement from './components/Statement';
 import Footer from './components/Footer';
 import CartDrawer from './components/CartDrawer';
+import CheckoutModal from './components/CheckoutModal';
+import Gallery from './components/Gallery';
+import Search from './components/Search';
+import BottomNav from './components/BottomNav';
+import InstallPrompt from './components/InstallPrompt';
+import Deliveries from './components/Deliveries';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -43,11 +49,17 @@ export default function App() {
         <Marquee />
         <FitRoom />
         <Shop />
+        <Gallery />
         <Statement />
+        <Deliveries />
       </main>
       <Footer />
       <BagFab />
+      <BottomNav />
+      <InstallPrompt />
+      <Search />
       <CartDrawer />
+      <CheckoutModal />
     </>
   );
 }

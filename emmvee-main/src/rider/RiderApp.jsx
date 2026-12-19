@@ -4,20 +4,14 @@ import { installPlatform, isStandalone, useInstallPrompt } from '../pwa';
 
 const KEY = 'emmvee-rider-key';
 
-// The private link looks like /rider#k=SECRET. Keep the key on this phone and take it out of the address bar.
+// The key this phone got when the rider signed in with an emailed code (see RiderLogin).
+// Old private links (/rider#k=…) no longer sign anyone in: the key is taken out of the address bar and ignored.
 function readKey() {
   const hash = new URLSearchParams(window.location.hash.slice(1));
-  const fromLink = hash.get('k');
-  if (fromLink) {
-    try {
-      window.localStorage.setItem(KEY, fromLink);
-    } catch {
-      /* private mode: works for this visit only */
-    }
+  if (hash.has('k')) {
     hash.delete('k');
     const rest = hash.toString();
     window.history.replaceState(null, '', `/rider${rest ? `#${rest}` : ''}`);
-    return fromLink;
   }
   try {
     return window.localStorage.getItem(KEY);
@@ -25,6 +19,14 @@ function readKey() {
     return null;
   }
 }
+const saveKey = key => {
+  try {
+    if (key) window.localStorage.setItem(KEY, key);
+    else window.localStorage.removeItem(KEY);
+  } catch {
+    /* private mode: signed in for this visit only */
+  }
+};
 const jobFromHash = () => new URLSearchParams(window.location.hash.slice(1)).get('job');
 
 const Mark = () => (
@@ -32,6 +34,94 @@ const Mark = () => (
     <img src="/brand/falcon-mark.png" alt="" />
   </span>
 );
+
+/** Sign in: ask for a code (it goes to Falcon Deliveries by email), type it in, and this phone stays signed in. */
+function RiderLogin({ onIn, notice }) {
+  const [sent, setSent] = useState(null); // { nonce, to, minutes, at }
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [, tick] = useState(0);
+  const codeInput = useRef(null);
+  useEffect(() => {
+    if (!sent) return undefined;
+    const t = window.setInterval(() => tick(n => n + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [sent]);
+  const wait = sent ? Math.max(0, 45 - Math.floor((Date.now() - sent.at) / 1000)) : 0;
+
+  const ask = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await riderApi.loginRequest();
+      setSent({ ...r, at: Date.now() });
+      setCode('');
+      window.setTimeout(() => codeInput.current?.focus(), 50);
+    } catch (e) {
+      setError(e.message);
+    }
+    setBusy(false);
+  };
+  const verify = async e => {
+    e.preventDefault();
+    if (code.length !== 6) return setError('Type the 6 digits of the code.');
+    setBusy(true);
+    setError('');
+    try {
+      const r = await riderApi.loginVerify(sent.nonce, code);
+      onIn(r.key);
+    } catch (err) {
+      setError(err.message);
+      if (/new code|new one/.test(err.message)) setSent(null);
+      setBusy(false);
+    }
+    return undefined;
+  };
+
+  return (
+    <main className="rd rd-center">
+      <Mark />
+      <h1>Falcon Rider</h1>
+      {!sent ? (
+        <>
+          <p>{notice || 'Sign in to see and take delivery jobs.'} Tap the button: Falcon Deliveries gets a 6-digit code and gives it to you.</p>
+          <button className="rd-ok rd-wide" onClick={ask} disabled={busy}>
+            {busy ? 'Sending…' : 'Send me a code'}
+          </button>
+        </>
+      ) : (
+        <form className="rd-login" onSubmit={verify}>
+          <p>
+            Code sent to Falcon Deliveries ({sent.to}). Ask them for it and type it here. It works for {sent.minutes} minutes, on this phone only.
+          </p>
+          <input
+            ref={codeInput}
+            className="rd-code"
+            value={code}
+            onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="••••••"
+            aria-label="6-digit code"
+            maxLength={6}
+          />
+          <button className="rd-ok rd-wide" disabled={busy || code.length !== 6}>
+            {busy ? 'Checking…' : 'Sign in'}
+          </button>
+          <button type="button" className="rd-link rd-again" onClick={ask} disabled={busy || wait > 0}>
+            {wait > 0 ? `Send a new code in ${wait} s` : 'Send a new code'}
+          </button>
+        </form>
+      )}
+      {error && (
+        <p className="rd-login-err" role="alert">
+          {error}
+        </p>
+      )}
+    </main>
+  );
+}
 
 const mapLink = (address, town) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${address}, ${town}, Cameroon`)}`;
 
@@ -369,7 +459,15 @@ function PricesTab({ riderKey, checks, onDone }) {
 
 /** Rider inbox at /rider: new paid jobs (reply OK to take one), your jobs (chat, then Done), and done jobs. */
 export default function RiderApp() {
-  const [riderKey] = useState(readKey);
+  const [riderKey, setRiderKey] = useState(readKey);
+  const [notice, setNotice] = useState('');
+  // Signed out (another phone signed in, or the rider was signed out on the server): back to the sign-in screen.
+  const signOut = useCallback(message => {
+    saveKey(null);
+    setNotice(message || '');
+    setMe(null);
+    setRiderKey(null);
+  }, []);
   const [me, setMe] = useState(null);
   const [error, setError] = useState('');
   const [data, setData] = useState({ open: [], mine: [], done: [], review: [] });
@@ -395,8 +493,8 @@ export default function RiderApp() {
         setMe(r);
         setAlerts(r.alerts && canPush() && Notification.permission === 'granted' ? 'on' : '');
       })
-      .catch(e => setError(e.message));
-  }, [riderKey]);
+      .catch(e => (e.status === 401 ? signOut('You were signed out.') : setError(e.message)));
+  }, [riderKey, signOut]);
 
   // Poll the job lists; buzz when a new job comes in while the app is open.
   useEffect(() => {
@@ -412,6 +510,7 @@ export default function RiderApp() {
         seen.current = ids;
         setData(r);
       } catch (e) {
+        if (e.status === 401) return signOut('You were signed out: maybe you signed in on another phone.');
         if (!stop) setError(e.message);
       }
       if (!stop) timer = window.setTimeout(tick, document.hidden ? 20000 : 5000);
@@ -421,7 +520,7 @@ export default function RiderApp() {
       stop = true;
       window.clearTimeout(timer);
     };
-  }, [me, riderKey, jobId]);
+  }, [me, riderKey, jobId, signOut]);
 
   const openJob = useCallback(id => {
     window.history.pushState(null, '', `/rider#job=${id}`);
@@ -446,14 +545,15 @@ export default function RiderApp() {
 
   if (!riderKey) {
     return (
-      <main className="rd rd-center">
-        <Mark />
-        <h1>Falcon Rider</h1>
-        <p>This page is for Falcon Deliveries riders. Open the private link you were sent.</p>
-        <a className="rd-link" href="/">
-          Go to the shop
-        </a>
-      </main>
+      <RiderLogin
+        notice={notice}
+        onIn={key => {
+          saveKey(key);
+          setError('');
+          setNotice('');
+          setRiderKey(key);
+        }}
+      />
     );
   }
   if (error && !me) {

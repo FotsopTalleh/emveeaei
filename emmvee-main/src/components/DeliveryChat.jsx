@@ -18,6 +18,8 @@ import {
 } from '../deliveries/api';
 import { NETWORKS, localDigits, networkOf, payable } from '../deliveries/network';
 import MoMoField, { NetworkLogo } from './MoMoField';
+import PhoneField from './PhoneField';
+import { phoneProblem } from '../phone';
 
 // The last Mobile Money number used on this phone, to prefill the payment step.
 const MOMO = 'emmvee-momo';
@@ -150,6 +152,24 @@ const SendIcon = () => (
   </svg>
 );
 
+/** Accepted card networks, drawn small so customers recognise them on the card button. */
+const CardMarks = () => (
+  <span className="dc-cardmarks" aria-label="Visa and Mastercard" role="img">
+    <svg viewBox="0 0 40 26" aria-hidden="true">
+      <rect width="40" height="26" rx="4" fill="#fff" stroke="#e3e3de" />
+      <text x="20" y="17.6" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontWeight="900" fontStyle="italic" fontSize="11.5" fill="#1a1f71">
+        VISA
+      </text>
+    </svg>
+    <svg viewBox="0 0 40 26" aria-hidden="true">
+      <rect width="40" height="26" rx="4" fill="#fff" stroke="#e3e3de" />
+      <circle cx="16" cy="13" r="7.5" fill="#eb001b" />
+      <circle cx="24" cy="13" r="7.5" fill="#f79e1b" />
+      <path d="M20 6.66a7.5 7.5 0 0 1 0 12.68 7.5 7.5 0 0 1 0-12.68Z" fill="#ff5f00" />
+    </svg>
+  </span>
+);
+
 const Avatar = () => (
   <span className="dc-avatar" aria-hidden="true">
     <img src="/brand/falcon-mark.png" alt="" />
@@ -221,12 +241,13 @@ export default function DeliveryChat({ jobId, onClose }) {
   const [person, setPerson] = useState({ name: '', phone: '' });
   const [created, setCreated] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState('momo'); // how the last payment was started, for the busy labels
   const [error, setError] = useState('');
 
   // ----- thread (existing delivery) -----
   const [job, setJob] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [payment, setPayment] = useState(null); // open payment: { kind: 'link' | 'direct', phone, network }
+  const [payment, setPayment] = useState(null); // open payment: { kind: 'link' | 'direct' | 'card', phone, network }
   const [momo, setMomo] = useState(() => {
     const prefill = localDigits(lastMomo() || savedSender().phone);
     return payable(prefill) ? prefill : '';
@@ -284,7 +305,7 @@ export default function DeliveryChat({ jobId, onClose }) {
   useEffect(() => {
     if (current || !s) return;
     if (s.type === 'text') setValue(draft[s.key] ?? '');
-    if (s.type === 'person') setPerson({ name: draft[s.fields[0]], phone: draft[s.fields[1]] ? prettyPhone(draft[s.fields[1]]) : '' });
+    if (s.type === 'person') setPerson({ name: draft[s.fields[0]], phone: draft[s.fields[1]] || '' });
     setError('');
     window.setTimeout(() => input.current?.focus({ preventScroll: true }), 60);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -401,17 +422,23 @@ export default function DeliveryChat({ jobId, onClose }) {
   const submitPerson = e => {
     e.preventDefault();
     if (!person.name.trim()) return setError('Add a name.');
-    if (!validPhone(person.phone)) return setError('Add a Cameroon phone number, like 6 78 77 30 13.');
-    const digits = person.phone.replace(/\D/g, '').replace(/^(00)?237/, '');
-    return answer({ [s.fields[0]]: person.name.trim().slice(0, 60), [s.fields[1]]: `237${digits}` });
+    if (!person.phone) return setError('Add a phone number.');
+    if (!validPhone(person.phone)) return setError(phoneProblem(person.phone));
+    return answer({ [s.fields[0]]: person.name.trim().slice(0, 60), [s.fields[1]]: person.phone }); // digits with the country code
   };
 
   const total = quote && !quote.error && !quote.review ? quote.total : null;
   const needsCheck = Boolean(quote && !quote.error && quote.review);
 
-  // Direct pay sends the prompt to the number typed here; `onPage` opens Fapshi's checkout page instead.
-  const requestPayment = async (id, token, onPage) => {
-    if (!onPage && config?.direct) {
+  // how: 'momo' = direct pay, the prompt goes to the number typed here; 'page' = Fapshi's checkout page;
+  // 'card' = Notch Pay's card page (Visa / Mastercard).
+  const requestPayment = async (id, token, how) => {
+    if (how === 'card') {
+      const { link } = await deliveriesApi.pay(id, token, { method: 'card' });
+      window.location.assign(link);
+      return 'page';
+    }
+    if (how === 'momo' && config?.direct) {
       keepMomo(momo);
       const r = await deliveriesApi.pay(id, token, { phone: `237${momo}` });
       if (!r.link) return 'direct';
@@ -423,8 +450,9 @@ export default function DeliveryChat({ jobId, onClose }) {
     return 'page';
   };
 
-  const pay = async (onPage = false) => {
+  const pay = async (how = 'momo') => {
     setBusy(true);
+    setPaying(how);
     setError('');
     try {
       let ref = created;
@@ -451,7 +479,7 @@ export default function DeliveryChat({ jobId, onClose }) {
           return;
         }
       }
-      if ((await requestPayment(ref.id, ref.token, onPage)) === 'direct') {
+      if ((await requestPayment(ref.id, ref.token, how)) === 'direct') {
         setBusy(false);
         setCurrent(ref.id); // follow the payment (then the rider) in the delivery's own thread
       }
@@ -462,11 +490,12 @@ export default function DeliveryChat({ jobId, onClose }) {
   };
 
   // ----- thread actions -----
-  const payAgain = async (onPage = false) => {
+  const payAgain = async (how = 'momo') => {
     setBusy(true);
+    setPaying(how);
     setError('');
     try {
-      if ((await requestPayment(job.id, deliveryToken(job.id), onPage)) === 'direct') {
+      if ((await requestPayment(job.id, deliveryToken(job.id), how)) === 'direct') {
         setBusy(false);
         setOtherNumber(false);
         await pull.current();
@@ -518,24 +547,40 @@ export default function DeliveryChat({ jobId, onClose }) {
   const riderName = job?.rider?.name || 'Rider';
 
   const net = networkOf(momo);
+  // Debit or credit card (Visa / Mastercard) on Notch Pay's secure page: shown when the server has cards on.
+  const cardBlock = (amount, onPay) =>
+    config?.card && amount >= (config.cardMin || 0) ? (
+      <>
+        <div className="dc-or" aria-hidden="true">
+          <span>or</span>
+        </div>
+        <button className="dc-cardpay" onClick={() => onPay('card')} disabled={busy || !amount}>
+          <CardMarks />
+          <span>{busy && paying === 'card' ? 'Opening…' : 'Pay by card'}</span>
+          <small>Debit or credit</small>
+        </button>
+      </>
+    ) : null;
   const payBlock = (amount, onPay, extra = null) =>
     config?.direct ? (
       <div className="dc-actions">
         <MoMoField digits={momo} onChange={setMomo} disabled={busy} />
-        <button className="dc-primary dc-pay" onClick={() => onPay(false)} disabled={busy || !amount || !payable(momo)}>
-          {busy ? 'Sending the request…' : `Pay ${fcfa(amount)}${payable(momo) ? ` with ${NETWORKS[net].short}` : ''}`}
+        <button className="dc-primary dc-pay" onClick={() => onPay('momo')} disabled={busy || !amount || !payable(momo)}>
+          {busy && paying === 'momo' ? 'Sending the request…' : `Pay ${fcfa(amount)}${payable(momo) ? ` with ${NETWORKS[net].short}` : ''}`}
         </button>
-        <button className="dc-ghost" onClick={() => onPay(true)} disabled={busy}>
+        <button className="dc-ghost" onClick={() => onPay('page')} disabled={busy}>
           Pay on Fapshi's page instead
         </button>
+        {cardBlock(amount, onPay)}
         {extra}
       </div>
     ) : (
       <div className="dc-actions">
-        <button className="dc-primary" onClick={() => onPay(true)} disabled={busy || !amount}>
-          {busy ? 'Opening payment…' : `Pay ${fcfa(amount)}`}
+        <button className="dc-primary" onClick={() => onPay('page')} disabled={busy || !amount}>
+          {busy && paying === 'page' ? 'Opening payment…' : `Pay ${fcfa(amount)}`}
         </button>
         <p className="dc-note">MTN Mobile Money or Orange Money, through Fapshi. The rider gets the job as soon as you've paid.</p>
+        {cardBlock(amount, onPay)}
         {extra}
       </div>
     );
@@ -578,6 +623,7 @@ export default function DeliveryChat({ jobId, onClose }) {
         <>
           <PriceLines lines={job.pricing?.lines} />
           {payment?.kind === 'link' && <p className="dc-note">Finished paying on Fapshi's page? It shows here within a minute.</p>}
+          {payment?.kind === 'card' && <p className="dc-note">Finished paying by card? It shows here within a minute.</p>}
           <button className="dc-ghost" onClick={cancel} disabled={busy}>
             Cancel delivery
           </button>
@@ -635,7 +681,7 @@ export default function DeliveryChat({ jobId, onClose }) {
     foot = (
       <form className="dc-person" onSubmit={submitPerson}>
         <input ref={input} value={person.name} onChange={e => setPerson(p => ({ ...p, name: e.target.value }))} placeholder="Name" autoComplete="name" maxLength={60} aria-label="Name" />
-        <input value={person.phone} onChange={e => setPerson(p => ({ ...p, phone: e.target.value }))} placeholder="Phone, e.g. 6 78 77 30 13" type="tel" inputMode="tel" autoComplete="tel" aria-label="Phone" />
+        <PhoneField variant="chat" up value={person.phone} onChange={v => setPerson(p => ({ ...p, phone: v }))} label="Phone" />
         <button className="dc-send" aria-label="Send">
           <SendIcon />
         </button>
@@ -656,7 +702,7 @@ export default function DeliveryChat({ jobId, onClose }) {
       <div className="dc-actions">
         <PriceLines lines={quote.lines} />
         <p className="dc-note">{quote.reasons.join(' ')} Send it now and a Falcon rider confirms the amount in this chat. You pay after that.</p>
-        <button className="dc-primary" onClick={() => pay(true)} disabled={busy}>
+        <button className="dc-primary" onClick={() => pay('page')} disabled={busy}>
           {busy ? 'Sending…' : 'Send for price check'}
         </button>
       </div>

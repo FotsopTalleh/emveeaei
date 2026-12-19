@@ -1,12 +1,14 @@
 // EmmVee deliveries API.
-// Customers describe a delivery in the chat, pay first (Fapshi), and the paid job goes to the riders.
+// Customers describe a delivery in the chat, pay first (Mobile Money through Fapshi, or a card through
+// Notch Pay), and the paid job goes to the riders.
 // A rider replies "OK" to take it (status: pending) and "Done" when delivered (status: done).
 // Customers and riders follow the same job thread; both get push alerts when they allow them.
 import http from 'node:http';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db.js';
 import { fapshi, FINAL } from './fapshi.js';
+import { notchpay } from './notchpay.js';
 import { makePush } from './push.js';
 import { NETWORK, networkOf } from './operator.js';
 import { rules, quote, routePrice } from './pricing.js';
@@ -21,6 +23,13 @@ const MODE = ['sandbox', 'live'].includes(env.FAPSHI_MODE) && env.FAPSHI_API_USE
 const pay = MODE === 'test' ? null : fapshi({ mode: MODE, apiUser: env.FAPSHI_API_USER, apiKey: env.FAPSHI_API_KEY });
 // Direct pay (prompt on the customer's phone). Set FAPSHI_DIRECT=off to always use Fapshi's checkout page.
 const DIRECT = env.FAPSHI_DIRECT !== 'off';
+// Cards (Visa / Mastercard, debit or credit) go through Notch Pay: Fapshi takes Mobile Money only.
+// Off (null) when Fapshi is live but Notch Pay has no keys yet, so customers never meet a fake card page.
+const CARD_MODE =
+  ['sandbox', 'live'].includes(env.NOTCHPAY_MODE) && env.NOTCHPAY_PUBLIC_KEY ? env.NOTCHPAY_MODE : MODE === 'test' ? 'test' : null;
+const card = CARD_MODE === 'sandbox' || CARD_MODE === 'live' ? notchpay({ publicKey: env.NOTCHPAY_PUBLIC_KEY, hashKey: env.NOTCHPAY_HASH_KEY }) : null;
+if (CARD_MODE === 'live' && /^pk_test[._]/.test(String(env.NOTCHPAY_PUBLIC_KEY)))
+  console.warn('[card] NOTCHPAY_MODE=live but NOTCHPAY_PUBLIC_KEY is a sandbox key (pk_test.): card payments will not be real money');
 const FAIL_TEST_NUMBERS = new Set(['670000001', '670000003', '650000001', '690000001', '690000003', '656000001']);
 const push = makePush({ publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT || 'mailto:emmveeaei@gmail.com' });
 const db = openDb(env.DB_PATH || here('./data/emmvee.db'));
@@ -41,8 +50,12 @@ const ALPHA = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 32 symbols, no 0/O/1/I
 const newJobId = () => `D-${[...randomBytes(6)].map(b => ALPHA[b % 32]).join('')}`;
 const fcfa = n => `${Number(n).toLocaleString('en-US').replace(/,/g, ' ')} FCFA`;
 const pretty = p => {
-  const d = String(p || '').replace(/^237/, '');
-  return d.length === 9 ? `+237 ${d[0]} ${d.slice(1, 3)} ${d.slice(3, 5)} ${d.slice(5, 7)} ${d.slice(7)}` : String(p || '');
+  const all = String(p || '');
+  if (/^237\d{9}$/.test(all)) {
+    const d = all.slice(3);
+    return `+237 ${d[0]} ${d.slice(1, 3)} ${d.slice(3, 5)} ${d.slice(5, 7)} ${d.slice(7)}`;
+  }
+  return /^\d{8,15}$/.test(all) ? `+${all}` : all; // a number from abroad, stored with its country code
 };
 
 // Prices live in prices.json (see pricing.js). It is re-read when the file changes, so edits need no restart.
@@ -60,13 +73,19 @@ const quoteInput = b => ({
   bulky: b.bulky === true
 });
 
-// Cameroon numbers: 9 digits starting with 6 (mobile) or 2 (landline), with or without +237.
+// Phone numbers are stored as digits with the country code and no "+".
+// Cameroon: 9 digits starting with 6 (mobile) or 2 (landline), with or without 237 / +237 / 00237.
+// Other countries (a sender abroad, picked in the site's country list): country code + number, 8 to 15
+// digits in all (the international E.164 limit), first digit not 0.
 function phone(v) {
   let d = String(v ?? '').replace(/\D/g, '');
-  if (d.startsWith('00237')) d = d.slice(5);
-  else if (d.startsWith('237') && d.length === 12) d = d.slice(3);
-  return /^[62]\d{8}$/.test(d) ? `237${d}` : null;
+  if (d.startsWith('00')) d = d.slice(2);
+  if (/^[62]\d{8}$/.test(d)) return `237${d}`; // typed without the country code: Cameroon
+  if (d.startsWith('237')) return /^237[62]\d{8}$/.test(d) ? d : null;
+  return /^[1-9]\d{7,14}$/.test(d) ? d : null;
 }
+// Mobile Money (Fapshi) only works on Cameroon numbers: their 9 local digits, or null.
+const cameroonLocal = full => (full && /^237\d{9}$/.test(full) ? full.slice(3) : null);
 const text = (v, max, min = 1) => {
   // eslint-disable-next-line no-control-regex
   const s = String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
@@ -98,7 +117,7 @@ const send = (res, status, data, headers = {}) => {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });
   res.end(JSON.stringify(data));
 };
-async function readBody(req, max = 16_384) {
+async function readRaw(req, max = 16_384) {
   const chunks = [];
   let size = 0;
   for await (const c of req) {
@@ -106,7 +125,10 @@ async function readBody(req, max = 16_384) {
     if (size > max) throw new HttpError(413, 'Too much data.');
     chunks.push(c);
   }
-  const raw = Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
+}
+async function readBody(req, max = 16_384) {
+  const raw = (await readRaw(req, max)).toString('utf8');
   if (!raw) return {};
   try {
     if ((req.headers['content-type'] || '').includes('application/x-www-form-urlencoded')) return Object.fromEntries(new URLSearchParams(raw));
@@ -129,7 +151,7 @@ const q = {
   payment: db.prepare('SELECT * FROM payments WHERE external_id = ?'),
   paymentByTrans: db.prepare('SELECT * FROM payments WHERE trans_id = ?'),
   openPayment: db.prepare("SELECT * FROM payments WHERE job_id = ? AND status IN ('CREATED', 'PENDING') ORDER BY created_at DESC LIMIT 1"),
-  openLink: db.prepare("SELECT * FROM payments WHERE job_id = ? AND kind = 'link' AND status IN ('CREATED', 'PENDING') ORDER BY created_at DESC LIMIT 1"),
+  openOfKind: db.prepare("SELECT * FROM payments WHERE job_id = ? AND kind = ? AND status IN ('CREATED', 'PENDING') ORDER BY created_at DESC LIMIT 1"),
   setPaymentStatus: db.prepare('UPDATE payments SET status = ? WHERE external_id = ?'),
   checkedPayment: db.prepare('UPDATE payments SET checked_at = ? WHERE external_id = ?')
 };
@@ -171,9 +193,29 @@ function customerJob(req, id) {
 function riderFrom(req) {
   const key = req.headers['x-rider-key'];
   const r = key ? q.riderByKey.get(sha(key)) : null;
-  if (!r) throw new HttpError(401, 'This rider link is not valid. Ask Falcon Deliveries for a new one.');
+  if (!r) throw new HttpError(401, 'You are signed out. Sign in again with a code.');
   return r;
 }
+
+// ---------- rider sign-in with an email code ----------
+// One address for the rider: /rider. The rider asks for a code; a 6-digit code goes to the business inbox
+// (RIDER_LOGIN_EMAIL, else BUSINESS_EMAIL), the owner passes it on, and the rider types it in. The code only
+// works on the phone that asked for it (a nonce it keeps), for 10 minutes, once, with 5 tries. Signing in
+// gives that phone a new key and signs out any other phone (old private links stop working too).
+const OTP_MINUTES = 10;
+const OTP_TRIES = 5;
+let otp = null; // { riderId, nonceHash, codeHash, expires, tries }
+const loginRider = () => {
+  const active = q.activeRiders.all();
+  return active.length === 1 ? active[0] : null;
+};
+const maskEmail = e => String(e).replace(/^(.{2})[^@]*(@.*)$/, '$1•••$2');
+const shortAgent = ua => {
+  const s = String(ua || '');
+  const os = /Android[^;)]*/.exec(s)?.[0] || /iPhone OS [\d_]+/.exec(s)?.[0]?.replace(/_/g, '.') || /Windows NT [\d.]+|Mac OS X [\d_]+/.exec(s)?.[0]?.replace(/_/g, '.') || 'unknown device';
+  const browser = /SamsungBrowser|Firefox|Edg|OPR|Chrome|Safari/.exec(s)?.[0] || 'browser';
+  return `${browser} on ${os}`;
+};
 
 async function pushTo(subJson, payload, forget) {
   const result = await push.send(subJson, payload);
@@ -212,46 +254,140 @@ function alertRider(j, body) {
 }
 
 // ---------- payments ----------
-function markPaid(jobId, amount, test) {
+const PROVIDER = { fapshi: 'Fapshi', notchpay: 'Notch Pay' };
+
+function markPaid(jobId, amount, test, provider = 'fapshi') {
   const j = q.job.get(jobId);
-  if (j && j.status !== 'unpaid') console.warn(`[extra-payment] ${jobId} was already ${j.status}: another ${amount} XAF came in, refund it from the Fapshi dashboard`);
-  if (j && j.status === 'unpaid' && amount < j.price) console.warn(`[short-payment] ${jobId}: ${amount} XAF paid, ${j.price} due. Not marked paid; refund it from the Fapshi dashboard`);
+  const where = `refund it from the ${PROVIDER[provider] || provider} dashboard`;
+  if (j && j.status !== 'unpaid') console.warn(`[extra-payment] ${jobId} was already ${j.status}: another ${amount} XAF came in, ${where}`);
+  if (j && j.status === 'unpaid' && amount < j.price) console.warn(`[short-payment] ${jobId}: ${amount} XAF paid, ${j.price} due. Not marked paid; ${where}`);
   if (!j || j.status !== 'unpaid' || amount < j.price) return;
   const done = db.prepare("UPDATE jobs SET status = 'paid', paid_at = ?, test = ? WHERE id = ? AND status = 'unpaid'").run(now(), test ? 1 : 0, jobId);
   if (done.changes !== 1) return;
   say(jobId, 'system', `Payment received: ${fcfa(j.price)}. Your delivery has gone to our riders. You'll see their reply here.`);
-  console.log(`[paid] ${jobId} ${j.price} ${test ? 'TEST' : MODE}`);
+  console.log(`[paid] ${jobId} ${j.price} ${provider} ${test ? 'TEST' : 'live'}`);
   alertRiders(j);
 }
 
 function applyPayment(p, status, amount) {
   if (!['CREATED', 'PENDING', ...FINAL].includes(status) || status === p.status) return;
   q.setPaymentStatus.run(status, p.external_id);
-  if (status === 'SUCCESSFUL') return markPaid(p.job_id, Number(amount ?? p.amount), p.mode !== 'live'); // test page or Fapshi sandbox
+  if (status === 'SUCCESSFUL') return markPaid(p.job_id, Number(amount ?? p.amount), p.mode !== 'live', p.provider); // test page or sandbox: no real money
   const j = q.job.get(p.job_id);
   if (j?.status === 'unpaid' && (status === 'FAILED' || status === 'EXPIRED')) {
-    const msg =
-      p.kind === 'direct'
-        ? `The payment request to ${pretty(p.phone)} was declined or not approved. Check the number and your balance, then try again.`
-        : status === 'EXPIRED'
-          ? 'The payment link expired. Tap Pay to try again.'
-          : "The payment didn't go through. Tap Pay to try again.";
+    let msg;
+    if (p.kind === 'direct') msg = `The payment request to ${pretty(p.phone)} was declined or not approved. Check the number and your balance, then try again.`;
+    else if (p.kind === 'card')
+      msg =
+        status === 'EXPIRED'
+          ? 'The card payment page expired. Tap Pay by card to try again.'
+          : "The card payment didn't go through. Try the card again, another card, or pay with Mobile Money.";
+    else msg = status === 'EXPIRED' ? 'The payment link expired. Tap Pay to try again.' : "The payment didn't go through. Tap Pay to try again.";
     say(p.job_id, 'system', msg);
   }
 }
 
 // Fapshi does not retry webhooks, so the status is also checked when the customer looks, and every minute.
+// Card payments are checked the same way with Notch Pay. The webhooks only trigger a check: they are never trusted.
 async function refreshPayment(p, force = false) {
-  if (!pay || p.mode === 'test' || !p.trans_id || FINAL.includes(p.status)) return;
+  const api = p.provider === 'notchpay' ? card : pay;
+  if (!api || p.mode === 'test' || !p.trans_id || FINAL.includes(p.status)) return;
   if (!force && p.checked_at && now() - p.checked_at < 10_000) return; // Fapshi: max 6 checks a minute per transaction
   q.checkedPayment.run(now(), p.external_id);
+  if (p.provider === 'notchpay') {
+    const s = await card.status(p.trans_id);
+    if (s.status === 'SUCCESSFUL' && ((s.currency && s.currency !== 'XAF') || (p.mode === 'live' && s.sandbox))) {
+      console.warn(`[card] ${p.job_id}: ${s.sandbox ? 'sandbox payment on a live setup' : `paid in ${s.currency}`}, not marked paid. Check it on the Notch Pay dashboard`);
+      return;
+    }
+    return applyPayment(q.payment.get(p.external_id), s.status, s.amount);
+  }
   const s = await pay.paymentStatus(p.trans_id);
   applyPayment(q.payment.get(p.external_id), s.status, s.amount);
 }
 
+// Notch Pay handles cards only (Mobile Money goes through Fapshi), so its page is locked to the card channel
+// ("card" in Notch Pay's channel list). The list also says whether cards are switched on for the account
+// (`active`) and the smallest card payment (1 000 FCFA): while cards are off, the Pay by card button is
+// hidden and card payments are refused, never sent to an unlocked page. Checked every 10 minutes while
+// off (so it turns on soon after Notch Pay activates cards) and every hour while on.
+// NOTCHPAY_CHANNEL: set it to lock to another channel id by hand, or `none` to open the page unlocked.
+const cards = { id: null, active: false, min: 0, at: 0, note: 'not checked yet' };
+async function cardState(force = false) {
+  if (!card) return cards;
+  if (!force && cards.at && now() - cards.at < (cards.active ? 3_600_000 : 600_000)) return cards;
+  cards.at = now();
+  const set = String(env.NOTCHPAY_CHANNEL || '').trim();
+  let found = null;
+  try {
+    found = await card.cardChannel();
+  } catch (e) {
+    cards.note = `channel list failed: ${e.message}`;
+    console.warn(`[card] ${cards.note}`);
+    return cards; // keep the last known state
+  }
+  const was = cards.active;
+  if (set) Object.assign(cards, { id: set.toLowerCase() === 'none' ? null : set, active: true, min: found?.min || 0 });
+  else Object.assign(cards, { id: found?.id || null, active: Boolean(found?.active), min: found?.min || 0 });
+  cards.note = set
+    ? `set by hand: ${cards.id ? `locked to ${cards.id}` : 'unlocked'}`
+    : !found
+      ? 'no card channel listed by Notch Pay'
+      : found.active
+        ? `card channel ${found.id} is on (from ${fcfa(found.min)})`
+        : `card channel ${found.id} is not switched on for this account yet: ask Notch Pay to activate card payments`;
+  if (was !== cards.active || !cards.active) console.log(`[card] ${cards.note}`);
+  return cards;
+}
+if (card) cardState().catch(() => {});
+// A live site never takes sandbox card payments: they would mark real deliveries paid with test money.
+const SANDBOX_ON_LIVE = MODE === 'live' && CARD_MODE === 'sandbox';
+if (SANDBOX_ON_LIVE) console.warn('[card] Fapshi is live but Notch Pay is in sandbox: the card button stays hidden. Set NOTCHPAY_MODE=live with the live public key.');
+const cardsOn = () => CARD_MODE === 'test' || (Boolean(card) && cards.active && !SANDBOX_ON_LIVE);
+const CARDS_OFF = "Card payments aren't available right now. Pay with MTN MoMo or Orange Money.";
+
+// Card payment on Notch Pay's page (Visa / Mastercard). An open card link is reused for 2 hours
+// (Notch Pay expires its payments after 3), so tapping Pay by card twice can't charge twice.
+async function startCard(j) {
+  const open = q.openOfKind.get(j.id, 'card');
+  if (open?.link && now() - open.created_at < 2 * 3_600_000) return open.link;
+  const externalId = `${j.id}-${randomBytes(5).toString('hex')}`;
+  const insert = db.prepare(
+    "INSERT INTO payments (external_id, job_id, trans_id, amount, mode, status, link, created_at, kind, provider) VALUES (?, ?, ?, ?, ?, 'CREATED', ?, ?, 'card', 'notchpay')"
+  );
+  if (CARD_MODE === 'test') {
+    const link = `${SITE}/api/test-pay/${externalId}`;
+    insert.run(externalId, j.id, null, j.price, 'test', link, now());
+    return link;
+  }
+  const order = {
+    amount: j.price,
+    reference: externalId,
+    callback: `${SITE}/?delivery=${j.id}`,
+    description: `Falcon Deliveries ${j.id}: ${town(j.pickup_zone)} to ${town(j.dropoff_zone)}`,
+    name: j.sender_name,
+    phone: `+${j.sender_phone}`
+  };
+  const st = await cardState();
+  if (!st.active || SANDBOX_ON_LIVE) throw new HttpError(400, CARDS_OFF);
+  if (st.min && j.price < st.min) throw new HttpError(400, `Card payments start at ${fcfa(st.min)}. Pay this one with MTN MoMo or Orange Money.`);
+  let r;
+  try {
+    r = await card.initiate({ ...order, channel: st.id });
+  } catch (e) {
+    if (e.status !== 422 || !st.id) throw e;
+    // Notch Pay refused the card channel: cards were switched off. Hide the button until the next check.
+    console.warn(`[card] Notch Pay refused channel ${st.id} (${e.message}): card payments off until the next check`);
+    Object.assign(cards, { active: false, at: now(), note: `channel ${st.id} refused by Notch Pay` });
+    throw new HttpError(400, CARDS_OFF);
+  }
+  insert.run(externalId, j.id, r.reference || externalId, j.price, CARD_MODE, r.link, now());
+  return r.link;
+}
+
 async function startPayment(j) {
   // Reuse a link that is still open, so tapping Pay twice can't charge twice.
-  const open = q.openLink.get(j.id);
+  const open = q.openOfKind.get(j.id, 'link');
   if (open && open.link && now() - open.created_at < 23 * 3_600_000) return open.link;
   const externalId = `${j.id}-${secret(6)}`;
   const at = now();
@@ -322,7 +458,7 @@ async function startDirect(j, local9) {
 }
 
 setInterval(async () => {
-  if (!pay) return;
+  if (!pay && !card) return;
   const due = db
     .prepare("SELECT p.* FROM payments p JOIN jobs j ON j.id = p.job_id WHERE p.status IN ('CREATED', 'PENDING') AND p.mode != 'test' AND p.trans_id IS NOT NULL AND p.created_at > ? AND j.status = 'unpaid'")
     .all(now() - 25 * 3_600_000);
@@ -372,7 +508,7 @@ function receipt(j) {
     ['Delivery', j.id],
     ['Item', j.item],
     ['Price', fcfa(j.price)],
-    ['Payment', paid ? `${paid.mode}${paid.mode === 'live' ? '' : ' (no real money)'} · ${paid.kind}${paid.phone ? ` · ${pretty(paid.phone)}` : ''}${paid.trans_id ? ` · Fapshi ${paid.trans_id}` : ''}` : j.test ? 'test' : '-'],
+    ['Payment', paid ? `${paid.mode}${paid.mode === 'live' ? '' : ' (no real money)'} · ${paid.kind}${paid.phone ? ` · ${pretty(paid.phone)}` : ''}${paid.trans_id ? ` · ${PROVIDER[paid.provider] || paid.provider} ${paid.trans_id}` : ''}` : j.test ? 'test' : '-'],
     ['Extras', extras],
     ['From', `${town(j.pickup_zone)}: ${j.pickup_address}`],
     ['To', `${town(j.dropoff_zone)}: ${j.dropoff_address}`],
@@ -451,7 +587,7 @@ setInterval(() => {
   }
 }, 3_600_000).unref();
 
-// ---------- test payment page (only while Fapshi is not connected) ----------
+// ---------- test payment page (only while Fapshi / Notch Pay are not connected) ----------
 const testPage = (p, j) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Test payment · Falcon Deliveries</title><link rel="icon" type="image/png" href="/icons/favicon-64-v3.png"><style>
 body{margin:0;font:16px/1.5 system-ui,-apple-system,sans-serif;background:#f3f3f1;color:#0a0a0a;display:grid;place-items:center;min-height:100vh}
@@ -461,7 +597,11 @@ h1{font-size:28px;margin:14px 0 4px}p{color:#6a6a6a;margin:0 0 20px}
 button{display:block;width:100%;height:52px;border:0;border-radius:14px;font:600 16px system-ui;margin-top:10px;cursor:pointer}
 .ok{background:#0a0a0a;color:#fff}.no{background:#eee;color:#0a0a0a}</style></head><body><main>
 <span class="tag">Test payment · no real money</span>
-<h1>${fcfa(p.amount)}</h1><p>Delivery ${j.id}. Fapshi isn't connected yet, so this page stands in for the Mobile Money checkout.</p>
+<h1>${fcfa(p.amount)}</h1><p>Delivery ${j.id}. ${
+  p.kind === 'card'
+    ? "Notch Pay isn't connected yet, so this page stands in for the card checkout (Visa / Mastercard)."
+    : "Fapshi isn't connected yet, so this page stands in for the Mobile Money checkout."
+}</p>
 <form method="post"><input type="hidden" name="outcome" value="SUCCESSFUL"><button class="ok">Pay ${fcfa(p.amount)} (test)</button></form>
 <form method="post"><input type="hidden" name="outcome" value="FAILED"><button class="no">Make the payment fail</button></form>
 </main></body></html>`;
@@ -477,13 +617,14 @@ async function route(req, res) {
   };
   let a;
 
-  if (m('GET', /^\/api\/health$/)) return send(res, 200, { ok: true, payments: MODE });
+  if (m('GET', /^\/api\/health$/)) return send(res, 200, { ok: true, payments: MODE, cards: CARD_MODE || 'off', ...(card ? { cardsOn: cardsOn(), cardPage: SANDBOX_ON_LIVE ? 'hidden: sandbox key on a live site (set the live key)' : cards.note } : {}) });
 
   if (m('GET', /^\/api\/deliveries\/config$/)) {
     const P = prices();
     const routes = {};
     for (const f of P.zones) for (const t of P.zones) routes[`${f.id}>${t.id}`] = routePrice(P, f.id, t.id);
-    return send(res, 200, { zones: P.zones, routes, payments: MODE, direct: DIRECT, pushKey: push.publicKey, currency: 'XAF' });
+    if (card) cardState().catch(() => {}); // refreshes in the background when due; this answer uses the last check
+    return send(res, 200, { zones: P.zones, routes, payments: MODE, direct: DIRECT, card: cardsOn(), cardMode: CARD_MODE, cardMin: card ? cards.min : 0, pushKey: push.publicKey, currency: 'XAF' });
   }
 
   // Price preview for the chat: nothing is saved.
@@ -553,9 +694,19 @@ async function route(req, res) {
     if (j.price_review) throw new HttpError(409, 'We are confirming the price with you. The amount will show here before you pay.');
     if (limited(`pay:${j.id}`, 10, 3_600_000)) throw new HttpError(429, 'Too many payment attempts. Wait a few minutes.');
     const b = await readBody(req);
+    if (b.method === 'card') {
+      if (!CARD_MODE) throw new HttpError(400, "Card payments aren't switched on yet. Pay with MTN MoMo or Orange Money.");
+      try {
+        return send(res, 200, { link: await startCard(j), mode: CARD_MODE, method: 'card' });
+      } catch (e) {
+        if (e instanceof HttpError) throw e; // cards off, or below the card minimum: say so as it is
+        console.error('[card]', j.id, e.message);
+        throw new HttpError(502, "We couldn't reach the card payment service. Try again in a moment, or pay with Mobile Money.");
+      }
+    }
     if (b.phone && DIRECT) {
       const full = phone(b.phone);
-      const local9 = full ? full.slice(3) : null;
+      const local9 = cameroonLocal(full);
       if (!local9 || !local9.startsWith('6')) throw new HttpError(400, 'Enter a 9-digit MTN or Orange number, like 6 78 77 30 13.');
       const net = networkOf(local9);
       if (net === 'nexttel' || net === 'camtel') throw new HttpError(400, `That's a ${NETWORK[net]} number. Fapshi only takes MTN MoMo and Orange Money.`);
@@ -607,9 +758,29 @@ async function route(req, res) {
     return undefined;
   }
 
+  // Notch Pay calls this when a card payment changes (payment.complete, payment.failed, ...).
+  // The signature is checked when NOTCHPAY_HASH_KEY is set; the status is always re-checked with Notch Pay.
+  if (m('POST', /^\/api\/notchpay\/webhook$/)) {
+    const raw = await readRaw(req, 65_536);
+    if (!card) throw new HttpError(404, 'Not found.');
+    if (env.NOTCHPAY_HASH_KEY && !card.signed(raw, req.headers['x-notch-signature'])) throw new HttpError(401, 'Bad signature.');
+    let b;
+    try {
+      b = JSON.parse(raw.toString('utf8'));
+    } catch {
+      throw new HttpError(400, 'Could not read the request.');
+    }
+    send(res, 200, { ok: true });
+    const d = b?.data || {};
+    const p = (d.reference && q.paymentByTrans.get(String(d.reference))) || (d.trxref && q.payment.get(String(d.trxref))) || null;
+    if (p?.provider === 'notchpay') await refreshPayment(p, true).catch(e => console.error('[card webhook]', p.external_id, e.message));
+    return undefined;
+  }
+
   if ((a = m('GET', /^\/api\/test-pay\/([A-Za-z0-9_-]+)$/)) || (a = m('POST', /^\/api\/test-pay\/([A-Za-z0-9_-]+)$/))) {
-    const p = MODE === 'test' ? q.payment.get(a[0]) : null;
-    if (!p || p.mode !== 'test') throw new HttpError(404, 'Not found.');
+    const p = q.payment.get(a[0]);
+    // Only while that payment's provider is still in test mode: once keys are set, test links stop working.
+    if (!p || p.mode !== 'test' || (p.provider === 'notchpay' ? CARD_MODE : MODE) !== 'test') throw new HttpError(404, 'Not found.');
     const j = q.job.get(p.job_id);
     if (req.method === 'GET') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
@@ -619,6 +790,71 @@ async function route(req, res) {
     if (!FINAL.includes(p.status)) applyPayment(p, outcome === 'SUCCESSFUL' ? 'SUCCESSFUL' : 'FAILED', p.amount);
     res.writeHead(303, { location: `${SITE}/?delivery=${j.id}` });
     return res.end();
+  }
+
+  // ----- rider sign-in -----
+  if (m('POST', /^\/api\/rider\/login\/request$/)) {
+    const ip = clientIp(req);
+    if (limited(`otp-req:${ip}`, 3, 600_000) || limited('otp-req', 12, 3_600_000)) throw new HttpError(429, 'Too many codes asked for. Wait a few minutes.');
+    const r = loginRider();
+    if (!r) throw new HttpError(503, 'Rider sign-in is not set up yet. Ask Falcon Deliveries.');
+    if (!mail.enabled) throw new HttpError(503, "Codes can't be sent yet: the server's email isn't set up. Ask Falcon Deliveries.");
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const nonce = secret(24);
+    otp = { riderId: r.id, nonceHash: sha(nonce), codeHash: sha(`${nonce}:${code}`), expires: now() + OTP_MINUTES * 60_000, tries: 0 };
+    const pretty6 = `${code.slice(0, 3)} ${code.slice(3)}`;
+    const lines = [
+      `Someone is signing in to the Falcon Rider app as ${r.name}.`,
+      '',
+      `Code: ${pretty6}`,
+      '',
+      `Give it to ${r.name} only if they asked for it just now. It works once, on the phone that asked, for ${OTP_MINUTES} minutes.`,
+      'Signing in on a new phone signs out any other phone.',
+      '',
+      `Asked at ${when(now())} from ${shortAgent(req.headers['user-agent'])} (IP ${ip}).`,
+      "If this wasn't them, ignore this email: nothing happens without the code."
+    ];
+    try {
+      await mail.send({
+        to: env.RIDER_LOGIN_EMAIL || undefined,
+        subject: `Falcon Rider sign-in code: ${pretty6}`,
+        text: lines.join('\n'),
+        html: `<div style="font:15px/1.5 system-ui,sans-serif;color:#111;max-width:520px">${lines
+          .map(l => (l.startsWith('Code: ') ? `<p style="font:700 30px/1.2 system-ui,sans-serif;letter-spacing:.12em;margin:14px 0">${esc(pretty6)}</p>` : l ? `<p style="margin:6px 0">${esc(l)}</p>` : ''))
+          .join('')}</div>`
+      });
+    } catch (e) {
+      otp = null;
+      console.error('[otp] email failed:', e.message);
+      throw new HttpError(502, "The code couldn't be sent. Try again in a minute.");
+    }
+    console.log(`[otp] code sent for ${r.name} to ${mail.to}`);
+    return send(res, 200, { nonce, to: maskEmail(env.RIDER_LOGIN_EMAIL || mail.to), minutes: OTP_MINUTES });
+  }
+
+  if (m('POST', /^\/api\/rider\/login\/verify$/)) {
+    if (limited(`otp-try:${clientIp(req)}`, 12, 600_000)) throw new HttpError(429, 'Too many tries. Wait a few minutes.');
+    const b = await readBody(req);
+    const nonce = String(b.nonce || '');
+    const code = String(b.code || '').replace(/\D/g, '');
+    if (!otp || !nonce || !sameSecret(sha(nonce), otp.nonceHash)) throw new HttpError(400, 'Ask for a new code on this phone.');
+    if (now() > otp.expires) {
+      otp = null;
+      throw new HttpError(400, 'That code has expired. Ask for a new one.');
+    }
+    if (code.length !== 6 || !sameSecret(sha(`${nonce}:${code}`), otp.codeHash)) {
+      otp.tries += 1;
+      const left = OTP_TRIES - otp.tries;
+      if (left <= 0) otp = null;
+      throw new HttpError(400, left > 0 ? `That code isn't right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Too many wrong codes. Ask for a new one.');
+    }
+    const r = q.rider.get(otp.riderId);
+    otp = null;
+    if (!r || !r.active) throw new HttpError(403, 'This rider account is paused. Ask Falcon Deliveries.');
+    const key = secret(24);
+    db.prepare('UPDATE riders SET key_hash = ?, push = NULL WHERE id = ?').run(sha(key), r.id); // signs out any other phone
+    console.log(`[otp] ${r.name} signed in (other phones signed out)`);
+    return send(res, 200, { key, name: r.name });
   }
 
   // ----- rider -----
@@ -707,7 +943,7 @@ const server = http.createServer((req, res) => {
   });
 });
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`emmvee-api on 127.0.0.1:${PORT}, payments: ${MODE}, push: ${push.enabled ? 'on' : 'off'}, email: ${mail.enabled ? `on (to ${mail.to})` : 'off (set SMTP_* in .env)'}`);
+  console.log(`emmvee-api on 127.0.0.1:${PORT}, payments: ${MODE}, cards: ${CARD_MODE || 'off (set NOTCHPAY_* in .env)'}, push: ${push.enabled ? 'on' : 'off'}, email: ${mail.enabled ? `on (to ${mail.to})` : 'off (set SMTP_* in .env)'}`);
   try {
     purge();
   } catch (e) {

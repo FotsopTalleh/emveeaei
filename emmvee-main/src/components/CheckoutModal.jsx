@@ -18,6 +18,8 @@ import { prefersReduced, scroller } from '../scroll';
 import { openWhatsApp, orderMessage } from '../whatsapp';
 import { WhatsAppIcon } from './icons';
 import { Thumb } from './Garment';
+import PhoneField from './PhoneField';
+import { phoneProblem, validPhone } from '../phone';
 
 const EMPTY_CUSTOMER = {
   fullName: '',
@@ -102,7 +104,8 @@ export default function CheckoutModal() {
     const next = {};
     const email = customer.email.trim();
     if (!customer.fullName.trim()) next.fullName = 'Enter your full name';
-    if (customer.phone.replace(/\D/g, '').length < 8) next.phone = 'Enter your phone or WhatsApp number';
+    if (!customer.phone) next.phone = 'Enter your phone or WhatsApp number';
+    else if (!validPhone(customer.phone)) next.phone = phoneProblem(customer.phone);
     if (flow === 'trusted' && !email) next.email = 'Online payment needs an email for the receipt';
     else if (email && !/^\S+@\S+\.\S+$/.test(email)) next.email = 'Enter a valid email address';
     if (delivery.method === 'home' && !zone) next.zone = 'Choose your city';
@@ -285,17 +288,17 @@ export default function CheckoutModal() {
                     {errors.fullName && <small className="co-err">{errors.fullName}</small>}
                   </label>
 
-                  <label className="co-field">
+                  {/* A div, not a label: clicking a label would open the country list. */}
+                  <div className="co-field">
                     <span>Phone / WhatsApp *</span>
-                    <input
-                      type="tel"
-                      autoComplete="tel"
-                      placeholder="e.g. +237 6XX XXX XXX"
+                    <PhoneField
                       value={customer.phone}
-                      onChange={e => updateField('phone', e.target.value)}
+                      onChange={v => updateField('phone', v)}
+                      label="Phone / WhatsApp"
+                      invalid={Boolean(errors.phone)}
                     />
                     {errors.phone && <small className="co-err">{errors.phone}</small>}
-                  </label>
+                  </div>
 
                   <label className="co-field full">
                     <span>Email address {flow === 'trusted' ? '*' : '(optional)'}</span>

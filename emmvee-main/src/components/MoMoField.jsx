@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { NETWORKS, groupDigits, localDigits, networkOf } from '../deliveries/network';
+import { Flag } from './PhoneField';
 
 /** Network badges, drawn in the operators' colours so customers recognise them at a glance. */
 export function NetworkLogo({ id }) {
@@ -56,7 +57,11 @@ export default function MoMoField({ digits, onChange, inputRef, disabled }) {
         Pay from this Mobile Money number
       </label>
       <div className={`mm-box${tone ? ` ${tone}` : ''}`}>
-        <span className="mm-cc">+237</span>
+        {/* Mobile Money here is Cameroon only (MTN, Orange), so the country is fixed: no picker. */}
+        <span className="mm-cc" title="Cameroon">
+          <Flag iso="CM" size={20} />
+          +237
+        </span>
         <input
           id={id}
           ref={inputRef}

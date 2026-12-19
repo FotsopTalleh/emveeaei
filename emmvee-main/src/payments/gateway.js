@@ -1,6 +1,7 @@
 import { PAY_ON_CONFIRM, STORE_CONFIG, deliveryQuote } from '../config/store';
 import { BY_ID, COLORS, money, tierInfo, unitPrice } from '../data/products';
 import { waLink } from '../whatsapp';
+import { prettyPhone } from '../phone';
 
 /**
  * Payment gateway groundwork for the Trusted online checkout flow.
@@ -72,7 +73,7 @@ export function buildOrderPayload({ orderRef, flow, customer, items, total, paym
     },
     customer: {
       fullName: customer.fullName.trim(),
-      phone: customer.phone.trim(),
+      phone: customer.phone ? `+${customer.phone.replace(/\D/g, '')}` : '', // international format, +237…
       email: customer.email.trim(),
       city: customer.city.trim(),
       address: customer.address.trim(),
@@ -133,19 +134,19 @@ export function formatStructuredOrder({ orderRef, customer, items, total, delive
   const payLabel = PAY_ON_CONFIRM.find(m => m.id === paymentMethod)?.label;
   const itemLines = lines.map((line, idx) => {
     const detailParts = [line.color, `Size ${line.size}`, line.quality].filter(Boolean).join(' · ');
-    return `${idx + 1}. ${line.qty}x ${line.name} (${detailParts}) — ${money(line.unitPrice)} each = ${money(line.lineTotal)}`;
+    return `${idx + 1}. ${line.qty}x ${line.name} (${detailParts}), ${money(line.unitPrice)} each = ${money(line.lineTotal)}`;
   });
 
-  const subject = `[EmmVee Order ${orderRef}] ${customer.fullName.trim()} — ${money(grand)}`;
+  const subject = `[EmmVee Order ${orderRef}] ${customer.fullName.trim()} · ${money(grand)}`;
 
   const sections = [
-    `NEW ORDER — ${STORE_CONFIG.brandName} (${STORE_CONFIG.collectionName})`,
+    `NEW ORDER: ${STORE_CONFIG.brandName} (${STORE_CONFIG.collectionName})`,
     `Order Reference: ${orderRef}`,
     `Checkout Type: First-Time Buyer / Direct Confirmation (Pay after seller confirmation)`,
     '',
     '--- BUYER INFORMATION ---',
     `Full Name: ${customer.fullName.trim()}`,
-    `Phone / WhatsApp: ${customer.phone.trim()}`,
+    `Phone / WhatsApp: ${prettyPhone(customer.phone)}`,
     customer.email.trim() ? `Email: ${customer.email.trim()}` : null,
     customer.city.trim() ? `City / Town: ${customer.city.trim()}` : null,
     delivery?.method === 'pickup' ? null : `${delivery?.method === 'agency' ? 'Agency / collection point' : 'Delivery Address'}: ${customer.address.trim()}`,

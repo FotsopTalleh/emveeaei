@@ -129,7 +129,7 @@ export default function HeroMain() {
             </defs>
             <text>
               <textPath href="#hm-ring" textLength="282">
-                TRY IT ON — THE FIT ROOM — TRY IT ON — THE FIT ROOM —
+                TRY IT ON • THE FIT ROOM • TRY IT ON • THE FIT ROOM •
               </textPath>
             </text>
           </svg>

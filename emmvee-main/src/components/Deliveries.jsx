@@ -25,7 +25,8 @@ export default function Deliveries() {
     const id = params.get('delivery');
     if (id && /^D-[A-Z0-9]{6}$/.test(id)) {
       setOpen({ id });
-      ['delivery', 'transId', 'status'].forEach(k => params.delete(k)); // Fapshi adds transId & status: never trusted, the server checks
+      // Fapshi adds transId & status, Notch Pay reference, trxref & status: never trusted, the server checks with them
+      ['delivery', 'transId', 'status', 'reference', 'trxref', 'notchpay_trxref'].forEach(k => params.delete(k));
       const rest = params.toString();
       window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
     }
@@ -41,7 +42,7 @@ export default function Deliveries() {
     <section className="dlv" id="deliveries">
       <div className="dlv-copy">
         <span className="kicker">07 · Deliveries</span>
-        <img className="dlv-logo" src="/brand/falcon-logo-light.webp" alt="Falcon Deliveries: Sharp sharp, time no dey" width="1100" height="298" loading="lazy" />
+        <img className="dlv-logo" src="/brand/falcon-logo-light-v2.webp" alt="Falcon Deliveries: Sharp sharp, time no dey" width="1100" height="298" loading="lazy" />
         <h2 className="sec-h">We deliver more than clothes.</h2>
         <p>
           Falcon Deliveries moves parcels, documents, food, shopping, our pieces or yours. Tell the delivery assistant what to move, pay first with Mobile Money, and

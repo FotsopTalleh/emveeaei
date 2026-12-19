@@ -1,4 +1,5 @@
 import { PAY_ON_CONFIRM, STORE_CONFIG } from './config/store';
+import { prettyPhone } from './phone';
 import { BY_ID, COLORS, money, tierInfo, unitPrice } from './data/products';
 
 /**
@@ -64,7 +65,7 @@ export function orderMessage({ orderRef, customer = {}, items = [], total = 0, d
     where ? `Delivery: ${where}` : null,
     pay ? `I'll pay with: ${pay}, once you confirm` : null,
     trim(customer.fullName) ? `Name: ${trim(customer.fullName)}` : null,
-    trim(customer.phone) ? `Phone: ${trim(customer.phone)}` : null,
+    trim(customer.phone) ? `Phone: ${prettyPhone(customer.phone)}` : null,
     trim(customer.notes) ? `Notes: ${trim(customer.notes)}` : null,
     orderRef ? `Order ref: ${orderRef}` : null,
     '',

@@ -3,8 +3,8 @@
   "currency": "XAF",
   "zones": [
     { "id": "molyko", "name": "Molyko / Base", "price": 1000 },
-    { "id": "bonduma", "name": "Bonduma – BHS / Brigade", "price": 1500 },
-    { "id": "razel", "name": "Razel / Clerk's Quarters – Buea Town / Bokwaongo", "price": 2000 }
+    { "id": "bonduma", "name": "Bonduma, BHS / Brigade", "price": 1500 },
+    { "id": "razel", "name": "Razel / Clerk's Quarters, Buea Town / Bokwaongo", "price": 2000 }
   ],
   "places": [
     { "name": "Molyko", "zone": "molyko", "match": ["molyko", "mile 17", "mile17", "base"], "price": "zone" },

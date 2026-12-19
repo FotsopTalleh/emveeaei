@@ -2912,6 +2912,209 @@ svg {
   font: 500 12px/1.2 var(--sans);
   color: #b42318;
 }
+
+/* ================= phone number with country picker (PhoneField) ================= */
+.pf {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+.pf-field {
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-radius: 12px;
+  background: var(--white);
+  transition: border-color 0.2s;
+}
+.pf-field:focus-within,
+.pf-field.open {
+  border-color: var(--ink);
+}
+.pf-field.bad {
+  border-color: #b42318;
+}
+.pf-chat {
+  height: 48px;
+  border-radius: 24px;
+  background: #f0f0ed;
+}
+.pf-chat:focus-within {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.pf-chat.bad {
+  box-shadow: 0 0 0 2px #b42318;
+}
+.pf-country {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 10px;
+  color: var(--ink);
+  font: 500 14px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  border-radius: 12px 0 0 12px;
+  cursor: pointer;
+}
+.pf-chat .pf-country {
+  padding-left: 12px;
+  border-radius: 24px 0 0 24px;
+  font-size: 15px;
+}
+.pf-country::after {
+  content: '';
+  align-self: stretch;
+  width: 1px;
+  margin: 9px 0 9px 4px;
+  background: var(--line);
+}
+.pf-country:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.pf-flag {
+  flex: none;
+  display: block;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+  background: #e9e9e5;
+  object-fit: cover;
+}
+.pf-chev {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: var(--mute);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.2s var(--ease);
+}
+.pf.open .pf-chev {
+  transform: rotate(180deg);
+}
+.pf-number {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 11px 13px 11px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 14px/1.35 var(--sans);
+  outline: none;
+}
+/* The checkout and chat style every input inside them: these win over that. */
+.pf .pf-number {
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.pf .pf-number:focus-visible {
+  box-shadow: none; /* the whole field shows the focus ring */
+}
+.pf-chat .pf-number {
+  padding: 0 16px 0 8px;
+  font-size: 16px; /* 16px keeps iPhone from zooming in */
+}
+.pf-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  gap: 6px;
+  width: max(100%, 290px);
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--line), 0 22px 48px -16px rgba(0, 0, 0, 0.35);
+  animation: pf-in 0.18s var(--ease) both;
+}
+.pf-pop.up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+@keyframes pf-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.pf .pf-search {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: #f3f3f1;
+  color: var(--ink);
+  font: 400 16px/1 var(--sans);
+  outline: none;
+}
+.pf .pf-search:focus-visible {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.pf-list {
+  max-height: min(300px, 42vh);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pf-list li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  font: 400 14.5px/1.2 var(--sans);
+  cursor: pointer;
+}
+.pf-list li.act {
+  background: var(--tile);
+}
+.pf-list li[aria-selected='true'] {
+  font-weight: 600;
+}
+.pf-list li.first-all {
+  margin-top: 13px;
+}
+.pf-list li.first-all::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 10px;
+  right: 10px;
+  height: 1px;
+  background: var(--line);
+}
+.pf-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pf-code {
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.pf-list .pf-none {
+  justify-content: center;
+  padding: 16px 10px;
+  color: var(--mute);
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-pop {
+    animation: none;
+  }
+}
 .co-methods {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -4641,9 +4844,67 @@ svg {
   color: var(--mute);
   text-align: center;
 }
+/* Card payment (Visa / Mastercard): a second, quieter way to pay under Mobile Money */
+.dc-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 500 12px/1 var(--sans);
+  color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.dc-or::before,
+.dc-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.dc-cardpay {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  font: 600 15px/1 var(--sans);
+  text-align: left;
+  transition: background 0.2s var(--ease);
+}
+.dc-cardpay span:not(.dc-cardmarks) {
+  flex: 1;
+  min-width: 0;
+}
+.dc-cardpay small {
+  font: 500 12px/1 var(--sans);
+  color: var(--mute);
+  white-space: nowrap;
+}
+.dc-cardpay:hover:not(:disabled) {
+  background: var(--tile);
+}
+.dc-cardpay:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dc-cardmarks {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.dc-cardmarks svg {
+  width: 34px;
+  height: 22px;
+  display: block;
+}
 .dc-msg:focus-visible,
 .dc-chips button:focus-visible,
 .dc-primary:focus-visible,
+.dc-cardpay:focus-visible,
 .dc-ghost:focus-visible,
 .dc-send:focus-visible,
 .dc-skip:focus-visible,
@@ -4679,6 +4940,45 @@ svg {
 .rd-link {
   text-decoration: underline;
   font-weight: 600;
+}
+/* Rider sign-in with an emailed code */
+.rd-wide {
+  width: min(320px, 100%);
+}
+.rd-login {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(320px, 100%);
+}
+.rd-code {
+  width: 100%;
+  height: 64px;
+  border: 0;
+  border-radius: 16px;
+  background: #f0f0ed;
+  color: var(--ink);
+  text-align: center;
+  font: 600 30px/1 var(--sans);
+  letter-spacing: 0.35em;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.rd-code:focus-visible {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.rd-again {
+  min-height: 40px;
+  font: 600 14px/1 var(--sans);
+}
+.rd-again:disabled {
+  color: var(--mute);
+  text-decoration: none;
+  cursor: default;
+}
+.rd-center .rd-login-err {
+  color: #b42318;
+  font-weight: 500;
 }
 .rd-head {
   display: flex;
@@ -4939,6 +5239,9 @@ svg {
 }
 .mm-cc {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
   padding-right: 10px;
   margin-right: 10px;
   border-right: 1px solid rgba(0, 0, 0, 0.15);

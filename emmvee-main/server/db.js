@@ -72,8 +72,9 @@ export function openDb(path) {
     CREATE INDEX IF NOT EXISTS price_chat_rider ON price_chat(rider_id, id);
   `);
   const cols = db.prepare('PRAGMA table_info(payments)').all().map(c => c.name);
-  if (!cols.includes('kind')) db.exec("ALTER TABLE payments ADD COLUMN kind TEXT NOT NULL DEFAULT 'link'"); // link = Fapshi page, direct = prompt on the phone
+  if (!cols.includes('kind')) db.exec("ALTER TABLE payments ADD COLUMN kind TEXT NOT NULL DEFAULT 'link'"); // link = Fapshi page, direct = prompt on the phone, card = Notch Pay page
   if (!cols.includes('phone')) db.exec('ALTER TABLE payments ADD COLUMN phone TEXT');
+  if (!cols.includes('provider')) db.exec("ALTER TABLE payments ADD COLUMN provider TEXT NOT NULL DEFAULT 'fapshi'"); // fapshi (Mobile Money) | notchpay (cards)
   const jobCols = db.prepare('PRAGMA table_info(jobs)').all().map(c => c.name);
   const jobAdds = {
     urgency: "TEXT NOT NULL DEFAULT 'normal'", // normal | express

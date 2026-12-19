@@ -21,8 +21,9 @@ export function makeMail(env) {
   return {
     enabled: true,
     to,
-    async send({ subject, text, html }) {
-      await transport.sendMail({ from, to, subject, text, html, disableFileAccess: true, disableUrlAccess: true });
+    // `to` defaults to the business inbox.
+    async send({ subject, text, html, to: dest }) {
+      await transport.sendMail({ from, to: dest || to, subject, text, html, disableFileAccess: true, disableUrlAccess: true });
       return 'sent';
     }
   };

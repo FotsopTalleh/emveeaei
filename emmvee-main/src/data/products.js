@@ -23,17 +23,17 @@ export const CATEGORIES = [
 ];
 
 export const PRODUCTS = [
-  // From price list: Round neck T-shirt (Short sleeves) — Silver 6,000 Frs / Gold 7,000 Frs
+  // From price list: Round neck T-shirt (Short sleeves): Silver 6,000 Frs / Gold 7,000 Frs
   { id: 'box-tee', cat: 'tees', name: 'Box Logo Tee', price: 6000, qualities: [['silver', 'Silver', 6000], ['gold', 'Gold', 7000]], colors: ['black', 'white', 'sky'] },
   { id: 'celebrate-tee', cat: 'tees', name: 'Celebrate Every Step Tee', price: 6000, qualities: [['silver', 'Silver', 6000], ['gold', 'Gold', 7000]], colors: ['black', 'navy'] },
   { id: 'peace-tee', cat: 'tees', name: 'Peace Sign Tee', price: 6000, qualities: [['silver', 'Silver', 6000], ['gold', 'Gold', 7000]], colors: ['white', 'black'] },
-  // From price list: Polo shirt — Silver 7,500 Frs / Gold 8,000 Frs
+  // From price list: Polo shirt: Silver 7,500 Frs / Gold 8,000 Frs
   { id: 'polo', cat: 'tees', name: 'Footprints Polo', price: 7500, qualities: [['silver', 'Silver', 7500], ['gold', 'Gold', 8000]], colors: ['white', 'black'] },
 
-  // From price list: Sweats Hoodie — Gold 16,000 Frs
+  // From price list: Sweats Hoodie: Gold 16,000 Frs
   { id: 'celebrate-hoodie', cat: 'hoodies', name: 'Celebrate Every Step Hoodie', price: 16000, qualities: [['gold', 'Gold', 16000]], colors: ['black', 'navy', 'white', 'cream'] },
   { id: 'peace-hoodie', cat: 'hoodies', name: 'Peace Sign Hoodie', price: 16000, qualities: [['gold', 'Gold', 16000]], colors: ['black'] },
-  // From price list: Sweats Round neck — Gold 14,000 Frs
+  // From price list: Sweats Round neck: Gold 14,000 Frs
   { id: 'box-crew', cat: 'hoodies', name: 'Box Logo Crewneck', price: 14000, qualities: [['gold', 'Gold', 14000]], colors: ['white', 'black'] },
   { id: 'logo-crew', cat: 'hoodies', name: 'Logo Crewneck', price: 14000, qualities: [['gold', 'Gold', 14000]], colors: ['white', 'navy'] },
 
@@ -41,7 +41,7 @@ export const PRODUCTS = [
   { id: 'fleece-shorts', cat: 'bottoms', name: 'Box Logo Shorts', price: 10000, qualities: [['gold', 'Gold', 10000]], colors: ['black', 'sky'] },
   { id: 'gym-shorts', cat: 'bottoms', name: 'Logo Shorts', price: 8500, qualities: [['silver', 'Standard', 8500]], colors: ['black', 'navy'] },
 
-  // From price list: Face cap — Curved Visor 6,000 Frs / Flat Visor 7,000 Frs
+  // From price list: Face cap: Curved Visor 6,000 Frs / Flat Visor 7,000 Frs
   { id: 'snapback', cat: 'caps', name: 'Box Logo Cap', price: 6000, qualities: [['curved', 'Curved Visor (Gold)', 6000], ['flat', 'Flat Visor (Gold)', 7000]], colors: ['black', 'white'] },
   { id: 'peace-cap', cat: 'caps', name: 'Peace Sign Cap', price: 6000, qualities: [['curved', 'Curved Visor (Gold)', 6000], ['flat', 'Flat Visor (Gold)', 7000]], colors: ['black'] },
   // Estimated vs Face cap (6,000–7,000 Frs) on the price list

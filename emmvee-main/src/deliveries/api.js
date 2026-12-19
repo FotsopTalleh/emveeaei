@@ -25,7 +25,8 @@ export const deliveriesApi = {
   config: () => call('/deliveries/config'),
   create: body => call('/deliveries', { method: 'POST', body }),
   get: (id, token, since = 0) => call(`/deliveries/${id}?since=${since}`, { headers: job(token) }),
-  // With { phone }: payment prompt straight on that phone (direct pay); without: Fapshi's checkout page.
+  // With { phone }: payment prompt straight on that phone (direct pay); { method: 'card' }: Notch Pay's
+  // card page (Visa / Mastercard); without: Fapshi's checkout page.
   pay: (id, token, body) => call(`/deliveries/${id}/pay`, { method: 'POST', headers: job(token), body: body || {} }),
   say: (id, token, text) => call(`/deliveries/${id}/messages`, { method: 'POST', headers: job(token), body: { text } }),
   push: (id, token, subscription) => call(`/deliveries/${id}/push`, { method: 'POST', headers: job(token), body: { subscription } }),
@@ -36,6 +37,9 @@ export const deliveriesApi = {
 
 const rider = key => ({ 'x-rider-key': key });
 export const riderApi = {
+  // Sign-in: a 6-digit code goes to the business inbox; it only works with the nonce this phone got.
+  loginRequest: () => call('/rider/login/request', { method: 'POST' }),
+  loginVerify: (nonce, code) => call('/rider/login/verify', { method: 'POST', body: { nonce, code } }),
   me: key => call('/rider/me', { headers: rider(key) }),
   jobs: key => call('/rider/jobs', { headers: rider(key) }),
   job: (key, id, since = 0) => call(`/rider/jobs/${id}?since=${since}`, { headers: rider(key) }),
@@ -74,11 +78,8 @@ export const saveSender = s => write(PROFILE, s);
 
 // ---------- formatting ----------
 export const fcfa = n => `${Math.round(Number(n) || 0).toLocaleString('en-US').replace(/,/g, ' ')} FCFA`;
-export const prettyPhone = p => {
-  const d = String(p || '').replace(/\D/g, '').replace(/^237/, '');
-  return d.length === 9 ? `+237 ${d[0]} ${d.slice(1, 3)} ${d.slice(3, 5)} ${d.slice(5, 7)} ${d.slice(7)}` : p;
-};
-export const validPhone = p => /^(?:\+?237|00237)?[62]\d{8}$/.test(String(p || '').replace(/[\s.-]/g, ''));
+// Phones are digits with the country code (237… for Cameroon); the country picker lives in PhoneField.
+export { prettyPhone, validPhone } from '../phone';
 export const timeAgo = at => {
   const s = Math.max(0, (Date.now() - at) / 1000);
   if (s < 60) return 'just now';
